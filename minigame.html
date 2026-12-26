@@ -1,0 +1,3548 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>미니게임 아케이드 — 사과게임 · 오목 · 체스 · 지뢰찾기 · 스도쿠 · 테트리스</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', '"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 기본 고대비 다크 테마 */
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ==================== 사과게임 스타일 ==================== */
+    #apple-selection-box {
+      position: absolute;
+      border: 2.5px solid #fde047;
+      background-color: rgba(250, 204, 21, 0.16);
+      border-radius: 8px;
+      pointer-events: none;
+      display: none;
+      z-index: 25;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+    }
+
+    /* 실시간 플로팅 합계 배지 */
+    #apple-float-badge {
+      position: absolute;
+      top: -32px;
+      right: -2px;
+      padding: 2px 9px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: #18181b;
+      color: #ffffff;
+      border: 1.5px solid #3f3f46;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    #apple-float-badge.is-ten {
+      background: #059669;
+      border-color: #6ee7b7;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.7);
+    }
+    #apple-float-badge.is-over {
+      background: #b91c1c;
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+
+    .apple-board-wrap {
+      position: relative;
+      background-color: #111113;
+      border: 1px solid #2d2d35;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    #apple-board {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(17, minmax(0, 1fr));
+      grid-template-rows: repeat(10, minmax(0, 1fr));
+      gap: 3px;
+      width: min(92vw, 740px);
+    }
+
+    .apple-cell {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.12s ease, opacity 0.18s ease, filter 0.18s ease;
+    }
+
+    .apple-fruit {
+      width: 90%;
+      height: 90%;
+      border-radius: 48% 48% 46% 46%;
+      background: radial-gradient(circle at 34% 28%, #fb923c 0%, #ef4444 45%, #dc2626 78%, #991b1b 100%);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 -2px 4px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: clamp(11px, 1.9vw, 17px);
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+      position: relative;
+      line-height: 1;
+    }
+    .apple-fruit::before {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: 50%;
+      width: 2.5px;
+      height: 6px;
+      background: #92400e;
+      border-radius: 2px;
+      transform: translateX(-50%) rotate(10deg);
+    }
+    .apple-fruit::after {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: 54%;
+      width: 8px;
+      height: 4.5px;
+      background: #22c55e;
+      border-radius: 6px 0 6px 0;
+      transform: rotate(-18deg);
+    }
+
+    .apple-cell.selected .apple-fruit {
+      transform: scale(1.08);
+      box-shadow: 0 0 0 2.5px #fde047, 0 0 14px rgba(250, 204, 21, 0.65);
+      filter: brightness(1.15);
+      z-index: 5;
+    }
+    .apple-cell.removed {
+      opacity: 0;
+      transform: scale(0.35);
+      pointer-events: none;
+    }
+
+    /* 놓친 수 리뷰 모드 하이라이트 */
+    #apple-board.review-mode .apple-cell:not(.review-highlight):not(.removed) {
+      opacity: 0.25;
+      filter: grayscale(0.5);
+    }
+    .apple-cell.review-highlight .apple-fruit {
+      transform: scale(1.08);
+      box-shadow: 0 0 0 2.5px #34d399, 0 0 16px rgba(52, 211, 153, 0.8);
+      filter: brightness(1.15);
+      z-index: 10;
+    }
+    #apple-review-overlay {
+      position: absolute;
+      border: 2.5px dashed #34d399;
+      background-color: rgba(16, 185, 129, 0.14);
+      border-radius: 8px;
+      pointer-events: none;
+      display: none;
+      z-index: 20;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+    }
+
+    /* ==================== 오목 스타일 ==================== */
+    #omok-canvas {
+      display: block;
+      width: min(90vw, 540px);
+      height: min(90vw, 540px);
+      cursor: pointer;
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    /* ==================== 체스 스타일 (엄격한 고정 크기) ==================== */
+    .chess-container {
+      width: min(92vw, 520px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #2d2d35;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+      background-color: #1c1c21;
+    }
+    .chess-square {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      /* 절대 border나 padding 변경으로 크기가 바뀌지 않도록 inset shadow만 사용 */
+      transition: background-color 0.1s ease, box-shadow 0.1s ease;
+    }
+    /* 가독성 높은 슬레이트 보드 컬러 */
+    .chess-square.light { background-color: #7c8594; }
+    .chess-square.dark { background-color: #3f4754; }
+
+    .chess-square.last-move {
+      box-shadow: inset 0 0 0 999px rgba(245, 158, 11, 0.34);
+    }
+    .chess-square.selected {
+      box-shadow: inset 0 0 0 3px #818cf8, inset 0 0 0 999px rgba(99, 102, 241, 0.42);
+    }
+    .chess-square.in-check {
+      box-shadow: inset 0 0 0 3px #f87171, inset 0 0 0 999px rgba(239, 68, 68, 0.55);
+    }
+
+    .chess-piece {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(26px, 7.6vw, 44px);
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+    .chess-piece.white {
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9);
+    }
+    .chess-piece.black {
+      color: #0a0a0c;
+      text-shadow: 0 0 3px rgba(255, 255, 255, 0.65), 0 1px 2px rgba(255, 255, 255, 0.4);
+    }
+
+    .legal-dot {
+      position: absolute;
+      width: 28%;
+      height: 28%;
+      border-radius: 9999px;
+      background-color: rgba(16, 185, 129, 0.85);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      z-index: 3;
+    }
+    .legal-ring {
+      position: absolute;
+      width: 84%;
+      height: 84%;
+      border-radius: 9999px;
+      border: 3.5px solid rgba(52, 211, 153, 0.9);
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.4);
+      pointer-events: none;
+      z-index: 3;
+    }
+    .coord-label {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .chess-square.light .coord-label { color: rgba(17, 24, 39, 0.65); }
+    .chess-square.dark .coord-label { color: rgba(244, 244, 245, 0.65); }
+
+    /* ==================== 지뢰찾기 스타일 ==================== */
+    #mines-board {
+      display: grid;
+      gap: 3px;
+      background-color: #111113;
+      border: 1px solid #2d2d35;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      max-width: min(94vw, 760px);
+      overflow-x: auto;
+    }
+    .mine-cell {
+      width: clamp(24px, 3.6vw, 36px);
+      height: clamp(24px, 3.6vw, 36px);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: clamp(11px, 1.6vw, 15px);
+      cursor: pointer;
+      transition: background-color 0.1s ease, transform 0.08s ease;
+    }
+    .mine-cell.hidden-cell {
+      background-color: #27272d;
+      border: 1px solid #3f3f49;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .mine-cell.hidden-cell:hover {
+      background-color: #32323b;
+    }
+    .mine-cell.revealed-cell {
+      background-color: #16161a;
+      border: 1px solid #24242b;
+      cursor: default;
+    }
+    .mine-cell.exploded {
+      background-color: #991b1b;
+      border-color: #f87171;
+      color: #ffffff;
+    }
+
+    /* ==================== 스도쿠 스타일 ==================== */
+    .sudoku-board {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      width: min(92vw, 468px);
+      aspect-ratio: 1 / 1;
+      background-color: #111113;
+      border: 2.5px solid #52525b;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+    }
+    .sudoku-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(18px, 4.5vw, 28px);
+      font-weight: 800;
+      border-right: 1px solid #2d2d35;
+      border-bottom: 1px solid #2d2d35;
+      cursor: pointer;
+      background-color: #18181d;
+      color: #f4f4f5;
+      transition: background-color 0.1s ease;
+    }
+    .sudoku-cell:nth-child(9n) { border-right: none; }
+    .sudoku-cell:nth-child(n+73) { border-bottom: none; }
+    .sudoku-cell.box-r { border-right: 2.5px solid #71717a; }
+    .sudoku-cell.box-b { border-bottom: 2.5px solid #71717a; }
+    .sudoku-cell.given { color: #e4e4e7; background-color: #1f1f26; }
+    .sudoku-cell.user-val { color: #38bdf8; }
+    .sudoku-cell.selected { background-color: rgba(99, 102, 241, 0.35) !important; box-shadow: inset 0 0 0 2px #818cf8; }
+    .sudoku-cell.peer { background-color: rgba(255, 255, 255, 0.04); }
+    .sudoku-cell.same-num { background-color: rgba(56, 189, 248, 0.16); }
+    .sudoku-cell.error { color: #f87171 !important; background-color: rgba(239, 68, 68, 0.18) !important; }
+    .sudoku-notes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 100%;
+      height: 100%;
+      padding: 2px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #a1a1aa;
+      line-height: 1;
+    }
+    .sudoku-notes span { display: flex; align-items: center; justify-content: center; }
+
+    /* ==================== 테트리스 스타일 ==================== */
+    #tetris-canvas {
+      display: block;
+      width: min(74vw, 300px);
+      height: min(148vw, 600px);
+      background-color: #111113;
+      border: 2px solid #2d2d35;
+      border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+    }
+
+    /* 탭 전환 애니메이션 */
+    .view-panel { display: none; animation: fadeIn 0.2s ease; }
+    .view-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- 상단 네비게이션 바 -->
+  <header class="sticky top-0 z-40 bg-[#09090b]/90 backdrop-blur-md border-b border-[#2d2d35]">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <button onclick="switchView('lobby')" class="flex items-center gap-3 group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="text-left">
+          <h1 class="text-base font-extrabold tracking-tight text-[#f4f4f5] group-hover:text-indigo-300 transition-colors">미니게임 아케이드</h1>
+          <p class="text-[11px] text-[#a1a1aa] leading-none font-medium">HIGH CONTRAST DARK</p>
+        </div>
+      </button>
+
+      <nav class="flex items-center gap-1 sm:gap-1.5 bg-[#111113] p-1 rounded-xl border border-[#2d2d35] overflow-x-auto max-w-full">
+        <button data-nav="lobby" onclick="switchView('lobby')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-[#2d2d35] text-[#f4f4f5] shrink-0">홈</button>
+        <button data-nav="apple" onclick="switchView('apple')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">사과게임</button>
+        <button data-nav="omok" onclick="switchView('omok')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">오목</button>
+        <button data-nav="chess" onclick="switchView('chess')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">체스</button>
+        <button data-nav="mines" onclick="switchView('mines')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">지뢰찾기</button>
+        <button data-nav="sudoku" onclick="switchView('sudoku')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">스도쿠</button>
+        <button data-nav="tetris" onclick="switchView('tetris')" class="nav-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5] shrink-0">테트리스</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- ==================== 1. 홈 로비 ==================== -->
+    <section id="view-lobby" class="view-panel active">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#1c1c21] border border-[#2d2d35] text-[#f4f4f5] mb-4">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          6종의 클래식 미니게임 · 고대비 다크 에디션
+        </span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#f4f4f5] mb-3">
+          플레이할 게임을 선택하세요
+        </h2>
+        <p class="text-[#a1a1aa] text-sm sm:text-base leading-relaxed">
+          선명한 시인성과 균형 잡힌 AI 난이도를 갖춘 웹 아케이드입니다.<br class="hidden sm:inline" />
+          오목과 체스는 <strong class="text-[#f4f4f5]">로컬 2인용</strong>과 <strong class="text-[#f4f4f5]">AI 대전(쉬움 · 보통 · 어려움)</strong>을 모두 지원합니다.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- 사과게임 카드 -->
+        <div onclick="switchView('apple')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-orange-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-orange-500/15 border border-orange-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl">🍎</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">사과게임</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">퍼즐 · 분석 포함</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              드래그 영역의 사과 합을 <strong class="text-[#f4f4f5]">10</strong>으로 만들어 지우세요. 게임 종료 후 <strong class="text-emerald-400">놓친 모든 수</strong>를 자동으로 분석해 보여줍니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-orange-400 group-hover:text-orange-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">최고 기록: <strong id="lobby-apple-best" class="text-amber-400 tabular-nums">0</strong></span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+
+        <!-- 오목 카드 -->
+        <div onclick="switchView('omok')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-amber-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl">⚫</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">오목</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">AI / 2인용</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              15×15 고대비 다크 우드 보드. 쉬움과 보통 사이의 난이도 격차를 매끄럽게 조정하여 부담 없이 즐길 수 있습니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-amber-400 group-hover:text-amber-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">AI / 2인용</span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+
+        <!-- 체스 카드 -->
+        <div onclick="switchView('chess')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-indigo-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl text-indigo-300">♞</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">체스</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">AI / 2인용</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              이동 시에도 흔들림 없는 고정 크기 보드와 고대비 말 디자인을 적용한 8×8 정통 체스입니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-indigo-400 group-hover:text-indigo-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">AI / 2인용</span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+
+        <!-- 지뢰찾기 카드 -->
+        <div onclick="switchView('mines')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-emerald-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl">💣</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">지뢰찾기</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">퍼즐 · 3난이도</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              초급·중급·고급 난이도와 첫 클릭 안전 보장, 깃발 모드 및 숫자 클릭 자동 열기를 지원합니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-emerald-400 group-hover:text-emerald-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">최단 기록: <strong id="lobby-mines-best" class="text-emerald-300 tabular-nums">--</strong></span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+
+        <!-- 스도쿠 카드 -->
+        <div onclick="switchView('sudoku')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-sky-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl font-black text-sky-300">9</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">스도쿠</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">두뇌 · 메모/힌트</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              3×3 구역 강조, 연필 메모 모드, 실시간 충돌 체크와 힌트 기능을 갖춘 9×9 스도쿠입니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-sky-400 group-hover:text-sky-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">9×9 퍼즐</span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+
+        <!-- 테트리스 카드 -->
+        <div onclick="switchView('tetris')" class="group cursor-pointer bg-[#1c1c21] border border-[#2d2d35] hover:border-fuchsia-500 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-fuchsia-500/15 border border-fuchsia-500/35 flex items-center justify-center mb-5">
+              <span class="text-3xl text-fuchsia-300">🧱</span>
+            </div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xl font-extrabold text-[#f4f4f5]">테트리스</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30">아케이드 · 홀드</span>
+            </div>
+            <p class="text-sm text-[#a1a1aa] leading-relaxed mb-6">
+              홀드(C), 고스트 블록, 다음 블록 미리보기, 레벨업 및 터치 컨트롤을 지원하는 클래식 테트리스입니다.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-[#2d2d35] text-sm font-bold text-fuchsia-400 group-hover:text-fuchsia-300">
+            <span class="text-xs font-semibold text-[#a1a1aa]">최고 기록: <strong id="lobby-tetris-best" class="text-amber-400 tabular-nums">0</strong></span>
+            <span>지금 플레이 →</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 사과게임 화면 ==================== -->
+    <section id="view-apple" class="view-panel">
+      <div class="flex flex-col items-center">
+        <!-- 상단 정보 & 컨트롤 -->
+        <div class="w-full max-w-[770px] flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-[#f4f4f5] flex items-center gap-2">
+              <span>🍎</span> 사과게임
+            </h2>
+            <p class="text-xs text-[#a1a1aa] mt-0.5">마우스로 드래그해 합이 <strong class="text-emerald-400">10</strong>이 되는 사과를 지우세요.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3.5 py-1.5 text-center min-w-[72px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">남은 시간</div>
+              <div id="apple-timer" class="text-lg font-extrabold text-amber-400 tabular-nums leading-tight">120</div>
+            </div>
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3.5 py-1.5 text-center min-w-[72px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">점수</div>
+              <div id="apple-score" class="text-lg font-extrabold text-emerald-400 tabular-nums leading-tight">0</div>
+            </div>
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3.5 py-1.5 text-center min-w-[72px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">최고 기록</div>
+              <div id="apple-best-score" class="text-lg font-extrabold text-amber-400 tabular-nums leading-tight">0</div>
+            </div>
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3.5 py-1.5 text-center min-w-[72px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">남은 사과</div>
+              <div id="apple-remain" class="text-lg font-extrabold text-[#f4f4f5] tabular-nums leading-tight">170</div>
+            </div>
+            <button onclick="appleGame.endGame(true)" class="px-3.5 py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] text-emerald-400 text-xs font-bold transition-all">
+              종료 & 분석
+            </button>
+            <button onclick="appleGame.start()" class="px-3.5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-lg transition-all">
+              다시 시작
+            </button>
+          </div>
+        </div>
+
+        <!-- 놓친 수 리뷰 툴바 (리뷰 모드에서만 표시) -->
+        <div id="apple-review-bar" class="hidden w-full max-w-[770px] bg-[#1c1c21] border border-emerald-500/50 rounded-xl px-4 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+          <div class="flex items-center gap-2 text-sm font-bold text-[#f4f4f5]">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="apple-review-label">놓친 수: 1 / 12 (사과 3개)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="appleGame.prevReview()" class="px-3 py-1.5 rounded-lg bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]">이전</button>
+            <button onclick="appleGame.nextReview()" class="px-3 py-1.5 rounded-lg bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]">다음</button>
+            <button onclick="appleGame.toggleReviewAll()" id="apple-review-all-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">전체 보기</button>
+            <button onclick="appleGame.start()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-bold text-white">다시 시작</button>
+          </div>
+        </div>
+
+        <!-- 17x10 게임 보드 -->
+        <div class="apple-board-wrap">
+          <div id="apple-board"></div>
+
+          <!-- 드래그 영역 오버레이 + 실시간 합계 플로팅 배지 -->
+          <div id="apple-selection-box">
+            <div id="apple-float-badge">0</div>
+          </div>
+
+          <!-- 놓친 수 리뷰 사각형 오버레이 -->
+          <div id="apple-review-overlay"></div>
+
+          <!-- 게임 종료 & 분석 결과 모달 -->
+          <div id="apple-gameover-modal" class="hidden absolute inset-0 bg-[#09090b]/88 backdrop-blur-sm z-30 flex items-center justify-center p-4 rounded-2xl">
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-7 max-w-sm w-full shadow-2xl text-center">
+              <div class="text-4xl mb-2">📊</div>
+              <div id="apple-new-record-badge" class="hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-extrabold mb-2">
+                🎉 신기록 달성!
+              </div>
+              <h3 id="apple-modal-title" class="text-2xl font-extrabold text-[#f4f4f5] mb-1">게임 종료!</h3>
+              <p class="text-xs text-[#a1a1aa] mb-5">현재 보드에 남아있는 모든 유효 조합을 분석했습니다.</p>
+
+              <div class="grid grid-cols-3 gap-2.5 mb-6">
+                <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-3">
+                  <div class="text-[11px] font-semibold text-[#a1a1aa] mb-0.5">최종 점수</div>
+                  <div id="apple-final-score" class="text-2xl font-extrabold text-emerald-400 tabular-nums">0</div>
+                </div>
+                <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-3">
+                  <div class="text-[11px] font-semibold text-[#a1a1aa] mb-0.5">최고 기록</div>
+                  <div id="apple-modal-best-score" class="text-2xl font-extrabold text-amber-400 tabular-nums">0</div>
+                </div>
+                <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-3">
+                  <div class="text-[11px] font-semibold text-[#a1a1aa] mb-0.5">놓친 조합</div>
+                  <div id="apple-missed-count" class="text-2xl font-extrabold text-sky-400 tabular-nums">0</div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <button id="apple-btn-review" onclick="appleGame.startReview()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all">
+                  놓친 수 확인하기
+                </button>
+                <button onclick="appleGame.start()" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition-all">
+                  한 판 더 하기
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 오목 화면 ==================== -->
+    <section id="view-omok" class="view-panel">
+      <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+        <div class="bg-[#111113] border border-[#2d2d35] rounded-2xl p-3 sm:p-4 shadow-2xl">
+          <canvas id="omok-canvas" width="540" height="540"></canvas>
+        </div>
+
+        <div class="w-full max-w-md lg:w-80 flex flex-col gap-4">
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-5">
+            <h2 class="text-xl font-extrabold text-[#f4f4f5] flex items-center gap-2 mb-4">
+              <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+              오목 (15×15)
+            </h2>
+
+            <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-4 mb-4 flex items-center justify-between">
+              <div>
+                <div class="text-[11px] font-semibold text-[#a1a1aa] mb-0.5">현재 상태</div>
+                <div id="omok-status" class="text-sm font-extrabold text-[#f4f4f5]">흑돌 차례입니다</div>
+              </div>
+              <div id="omok-turn-stone" class="w-8 h-8 rounded-full bg-gradient-to-br from-zinc-600 to-black border-2 border-zinc-400 shadow-lg"></div>
+            </div>
+
+            <div class="mb-4">
+              <label class="block text-xs font-bold text-[#a1a1aa] mb-2">게임 모드</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="omok-mode-ai" onclick="omokGame.setMode('ai')" class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-amber-500/20 border-amber-500 text-amber-300">AI 대전</button>
+                <button id="omok-mode-pvp" onclick="omokGame.setMode('pvp')" class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">2인용 (로컬)</button>
+              </div>
+            </div>
+
+            <div id="omok-ai-level-wrap" class="mb-5">
+              <label class="block text-xs font-bold text-[#a1a1aa] mb-2">AI 난이도</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-diff="easy" onclick="omokGame.setDifficulty('easy')" class="omok-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">쉬움</button>
+                <button data-diff="medium" onclick="omokGame.setDifficulty('medium')" class="omok-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300">보통</button>
+                <button data-diff="hard" onclick="omokGame.setDifficulty('hard')" class="omok-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">어려움</button>
+              </div>
+              <p id="omok-diff-desc" class="text-[11px] text-[#a1a1aa] mt-2 leading-relaxed">
+                보통: 4목 위협을 방어하고 5목을 완성하지만, 가끔 3목이나 열린 수를 놓쳐 적당한 긴장감으로 즐길 수 있습니다.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="omokGame.undo()" class="py-2.5 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-[#f4f4f5] text-xs font-bold transition-all">↩ 무르기</button>
+              <button onclick="omokGame.resign()" class="py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all">🏳 항복</button>
+              <button onclick="omokGame.reset()" class="py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-lg transition-all">다시 시작</button>
+            </div>
+          </div>
+
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-4 text-xs text-[#a1a1aa] space-y-1.5">
+            <div class="font-bold text-[#f4f4f5] mb-1">게임 규칙</div>
+            <p>• 흑돌 선공으로 교차점을 클릭하여 착수합니다.</p>
+            <p>• 가로·세로·대각선으로 돌 <strong class="text-[#f4f4f5]">5개 이상</strong> 연속 배치 시 승리합니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 체스 화면 ==================== -->
+    <section id="view-chess" class="view-panel">
+      <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+        <div class="chess-container">
+          <!-- 상단 잡힌 말 -->
+          <div class="w-full flex items-center justify-between px-3 py-2 bg-[#1c1c21] border border-[#2d2d35] rounded-xl min-h-[38px]">
+            <span class="text-xs text-[#a1a1aa] font-bold" id="chess-top-label">흑 (Black)</span>
+            <div id="chess-captured-top" class="flex items-center gap-0.5 text-lg leading-none"></div>
+          </div>
+
+          <!-- 엄격한 고정 크기 8x8 체스 보드 -->
+          <div id="chess-board" class="chess-board"></div>
+
+          <!-- 하단 잡힌 말 -->
+          <div class="w-full flex items-center justify-between px-3 py-2 bg-[#1c1c21] border border-[#2d2d35] rounded-xl min-h-[38px]">
+            <span class="text-xs text-[#a1a1aa] font-bold" id="chess-bottom-label">백 (White)</span>
+            <div id="chess-captured-bottom" class="flex items-center gap-0.5 text-lg leading-none"></div>
+          </div>
+        </div>
+
+        <div class="w-full max-w-md lg:w-80 flex flex-col gap-4">
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-5">
+            <h2 class="text-xl font-extrabold text-[#f4f4f5] flex items-center gap-2 mb-4">
+              <span class="text-indigo-400">♞</span>
+              체스 (8×8)
+            </h2>
+
+            <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-4 mb-4">
+              <div class="text-[11px] font-semibold text-[#a1a1aa] mb-0.5">현재 상태</div>
+              <div id="chess-status" class="text-sm font-extrabold text-[#f4f4f5]">백(White) 차례입니다</div>
+              <div id="chess-substatus" class="text-xs text-indigo-400 font-semibold mt-1 hidden">AI가 수를 계산 중입니다...</div>
+            </div>
+
+            <div class="mb-4">
+              <label class="block text-xs font-bold text-[#a1a1aa] mb-2">게임 모드</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="chess-mode-ai" onclick="chessGame.setMode('ai')" class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-indigo-500/20 border-indigo-500 text-indigo-300">AI 대전</button>
+                <button id="chess-mode-pvp" onclick="chessGame.setMode('pvp')" class="py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">2인용 (로컬)</button>
+              </div>
+            </div>
+
+            <div id="chess-ai-level-wrap" class="mb-5">
+              <label class="block text-xs font-bold text-[#a1a1aa] mb-2">AI 난이도</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-diff="easy" onclick="chessGame.setDifficulty('easy')" class="chess-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">쉬움</button>
+                <button data-diff="medium" onclick="chessGame.setDifficulty('medium')" class="chess-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300">보통</button>
+                <button data-diff="hard" onclick="chessGame.setDifficulty('hard')" class="chess-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">어려움</button>
+              </div>
+              <p id="chess-diff-desc" class="text-[11px] text-[#a1a1aa] mt-2 leading-relaxed">
+                보통: 기물 가치와 중앙 장악을 가볍게 평가하며 인간적인 실수를 섞어 적당한 난이도로 둡니다.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="chessGame.undo()" class="py-2.5 px-2 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-[#f4f4f5] text-xs font-bold transition-all">↩ 무르기</button>
+              <button onclick="chessGame.flipBoard()" class="py-2.5 px-2 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-[#f4f4f5] text-xs font-bold transition-all">⇅ 뒤집기</button>
+              <button onclick="chessGame.resign()" class="py-2.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all">🏳 항복</button>
+              <button onclick="chessGame.reset()" class="py-2.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg transition-all">다시 시작</button>
+            </div>
+          </div>
+
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-4 text-xs text-[#a1a1aa] space-y-1.5">
+            <div class="font-bold text-[#f4f4f5] mb-1">지원 규칙</div>
+            <p>• 캐슬링, 앙파상, 퀸 자동 프로모션, 체크/체크메이트/스테일메이트.</p>
+            <p>• 보드 크기와 칸 높이가 고정되어 이동 시 화면이 흔들리지 않습니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 지뢰찾기 화면 ==================== -->
+    <section id="view-mines" class="view-panel">
+      <div class="flex flex-col items-center gap-4">
+        <div class="w-full max-w-[760px] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold text-[#f4f4f5] flex items-center gap-2">
+              <span>💣</span> 지뢰찾기
+            </h2>
+            <p class="text-xs text-[#a1a1aa] mt-0.5">좌클릭: 열기 · 우클릭(또는 깃발 모드): 깃발 · 열린 숫자 클릭: 주변 자동 열기</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3 py-1.5 text-center min-w-[70px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">남은 지뢰</div>
+              <div id="mines-left" class="text-base font-extrabold text-rose-400 tabular-nums">10</div>
+            </div>
+            <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-xl px-3 py-1.5 text-center min-w-[70px]">
+              <div class="text-[10px] font-semibold text-[#a1a1aa]">시간</div>
+              <div id="mines-timer" class="text-base font-extrabold text-amber-400 tabular-nums">0</div>
+            </div>
+            <button id="mines-flag-btn" onclick="minesGame.toggleFlagMode()" class="px-3 py-2.5 rounded-xl bg-[#1c1c21] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5] transition-all">
+              🚩 깃발 모드: OFF
+            </button>
+            <button onclick="minesGame.reset()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all">
+              다시 시작
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 bg-[#111113] p-1 rounded-xl border border-[#2d2d35]">
+          <button data-mines-diff="beginner" onclick="minesGame.setDiff('beginner')" class="mines-diff-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50">초급 (9×9)</button>
+          <button data-mines-diff="intermediate" onclick="minesGame.setDiff('intermediate')" class="mines-diff-btn px-3 py-1.5 rounded-lg text-xs font-bold text-[#a1a1aa] hover:text-[#f4f4f5]">중급 (16×16)</button>
+          <button data-mines-diff="expert" onclick="minesGame.setDiff('expert')" class="mines-diff-btn px-3 py-1.5 rounded-lg text-xs font-bold text-[#a1a1aa] hover:text-[#f4f4f5]">고급 (24×16)</button>
+        </div>
+
+        <div id="mines-board" oncontextmenu="return false;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 스도쿠 화면 ==================== -->
+    <section id="view-sudoku" class="view-panel">
+      <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+        <div class="flex flex-col items-center gap-3">
+          <div id="sudoku-board" class="sudoku-board"></div>
+          <div class="grid grid-cols-9 gap-1.5 w-full max-w-[468px]">
+            <button onclick="sudokuGame.inputNum(1)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">1</button>
+            <button onclick="sudokuGame.inputNum(2)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">2</button>
+            <button onclick="sudokuGame.inputNum(3)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">3</button>
+            <button onclick="sudokuGame.inputNum(4)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">4</button>
+            <button onclick="sudokuGame.inputNum(5)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">5</button>
+            <button onclick="sudokuGame.inputNum(6)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">6</button>
+            <button onclick="sudokuGame.inputNum(7)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">7</button>
+            <button onclick="sudokuGame.inputNum(8)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">8</button>
+            <button onclick="sudokuGame.inputNum(9)" class="py-2.5 rounded-xl bg-[#1c1c21] hover:bg-[#2d2d35] border border-[#2d2d35] font-extrabold text-sm text-[#f4f4f5]">9</button>
+          </div>
+        </div>
+
+        <div class="w-full max-w-md lg:w-72 flex flex-col gap-4">
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-5">
+            <h2 class="text-xl font-extrabold text-[#f4f4f5] mb-3">스도쿠 (9×9)</h2>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-3 text-center">
+                <div class="text-[10px] text-[#a1a1aa] font-semibold">실수</div>
+                <div id="sudoku-mistakes" class="text-lg font-extrabold text-rose-400 tabular-nums">0</div>
+              </div>
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-3 text-center">
+                <div class="text-[10px] text-[#a1a1aa] font-semibold">시간</div>
+                <div id="sudoku-timer" class="text-lg font-extrabold text-sky-400 tabular-nums">0:00</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 mb-3">
+              <button data-sdk-diff="easy" onclick="sudokuGame.setDiff('easy')" class="sdk-diff-btn py-2 rounded-xl text-xs font-bold border bg-sky-500/20 border-sky-500 text-sky-300">쉬움</button>
+              <button data-sdk-diff="medium" onclick="sudokuGame.setDiff('medium')" class="sdk-diff-btn py-2 rounded-xl text-xs font-bold border bg-[#111113] border-[#2d2d35] text-[#a1a1aa]">보통</button>
+              <button data-sdk-diff="hard" onclick="sudokuGame.setDiff('hard')" class="sdk-diff-btn py-2 rounded-xl text-xs font-bold border bg-[#111113] border-[#2d2d35] text-[#a1a1aa]">어려움</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-2">
+              <button id="sudoku-notes-btn" onclick="sudokuGame.toggleNotes()" class="py-2.5 rounded-xl bg-[#111113] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]">✏ 메모: OFF</button>
+              <button onclick="sudokuGame.erase()" class="py-2.5 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]">지우기</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="sudokuGame.hint()" class="py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300">💡 힌트</button>
+              <button onclick="sudokuGame.newGame()" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">새 판</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. 테트리스 화면 ==================== -->
+    <section id="view-tetris" class="view-panel">
+      <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+        <div class="flex flex-col items-center gap-3">
+          <div class="flex flex-wrap items-start justify-center gap-4">
+            <div class="flex flex-col items-center gap-1.5 relative">
+              <div class="flex items-center justify-between w-full px-1 text-[11px] font-bold">
+                <span class="text-[#f4f4f5]">플레이어</span>
+                <span id="tetris-player-garbage" class="text-rose-400"></span>
+              </div>
+              <canvas id="tetris-canvas" width="300" height="600"></canvas>
+              <div id="tetris-countdown-overlay" class="hidden absolute inset-0 top-6 flex items-center justify-center bg-[#09090b]/70 backdrop-blur-[2px] rounded-xl pointer-events-none z-20">
+                <span id="tetris-countdown-text" class="text-6xl font-black text-amber-300 drop-shadow-[0_0_20px_rgba(251,191,36,0.8)]">3</span>
+              </div>
+            </div>
+            <!-- AI 대전 보드 (AI 모드일 때만 표시) -->
+            <div id="tetris-ai-wrap" class="hidden flex flex-col items-center gap-1.5">
+              <div class="flex items-center justify-between w-full px-1 text-[11px] font-bold">
+                <span class="text-amber-300">AI 상대</span>
+                <span id="tetris-ai-garbage" class="text-rose-400"></span>
+              </div>
+              <canvas id="tetris-ai-canvas" width="210" height="420" class="bg-[#111113] border-2 border-amber-500/40 rounded-xl shadow-2xl"></canvas>
+              <div class="text-[11px] text-[#a1a1aa]">공격: <strong id="tetris-ai-sent" class="text-amber-300 tabular-nums">0</strong>줄</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5 w-full max-w-[300px] lg:hidden">
+            <button onclick="tetrisGame.move(-1)" class="py-3 rounded-xl bg-[#1c1c21] border border-[#2d2d35] font-bold text-sm">←</button>
+            <button onclick="tetrisGame.rotate(1)" class="py-3 rounded-xl bg-[#1c1c21] border border-[#2d2d35] font-bold text-sm">↻</button>
+            <button onclick="tetrisGame.softDrop()" class="py-3 rounded-xl bg-[#1c1c21] border border-[#2d2d35] font-bold text-sm">↓</button>
+            <button onclick="tetrisGame.hardDrop()" class="py-3 rounded-xl bg-fuchsia-600 font-bold text-sm text-white">⤓</button>
+            <button onclick="tetrisGame.move(1)" class="py-3 rounded-xl bg-[#1c1c21] border border-[#2d2d35] font-bold text-sm">→</button>
+          </div>
+        </div>
+
+        <div class="w-full max-w-md lg:w-80 flex flex-col gap-4">
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xl font-extrabold text-[#f4f4f5]">테트리스 <span class="text-xs font-bold text-cyan-400">Jstris Mode</span></h2>
+              <span id="tetris-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">40L 스프린트</span>
+            </div>
+
+            <!-- 모드 선택 -->
+            <div class="grid grid-cols-3 gap-1.5 mb-3">
+              <button id="tetris-mode-sprint" onclick="tetrisGame.setMode('sprint')" class="py-2 rounded-xl text-[11px] font-bold border transition-all bg-cyan-500/20 border-cyan-500 text-cyan-300">40L</button>
+              <button id="tetris-mode-endless" onclick="tetrisGame.setMode('endless')" class="py-2 rounded-xl text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">무한</button>
+              <button id="tetris-mode-battle" onclick="tetrisGame.setMode('battle')" class="py-2 rounded-xl text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">AI 대전</button>
+            </div>
+
+            <!-- AI 난이도 선택 (AI 대전 모드에서만 표시) -->
+            <div id="tetris-ai-diff-wrap" class="hidden mb-3">
+              <div class="text-[10px] font-bold text-[#a1a1aa] mb-1.5">AI 난이도 (5단계)</div>
+              <div class="grid grid-cols-5 gap-1">
+                <button data-tdiff="1" onclick="tetrisGame.setAiDiff(1)" class="tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">Lv.1</button>
+                <button data-tdiff="2" onclick="tetrisGame.setAiDiff(2)" class="tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">Lv.2</button>
+                <button data-tdiff="3" onclick="tetrisGame.setAiDiff(3)" class="tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300">Lv.3</button>
+                <button data-tdiff="4" onclick="tetrisGame.setAiDiff(4)" class="tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">Lv.4</button>
+                <button data-tdiff="5" onclick="tetrisGame.setAiDiff(5)" class="tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">Lv.5</button>
+              </div>
+            </div>
+
+            <!-- 블록 스킨 선택 -->
+            <div class="mb-4">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-[#a1a1aa]">블록 스킨 (자동 저장)</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-skin="pastel" onclick="tetrisGame.setSkin('pastel')" class="tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-cyan-500/20 border-cyan-500 text-cyan-300">파스텔</button>
+                <button data-skin="classic" onclick="tetrisGame.setSkin('classic')" class="tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">기본</button>
+                <button data-skin="8bit" onclick="tetrisGame.setSkin('8bit')" class="tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">8비트</button>
+                <button data-skin="mono" onclick="tetrisGame.setSkin('mono')" class="tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]">흑백</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2.5">
+                <div class="text-[10px] text-[#a1a1aa] font-semibold">홀드 (C / Shift)</div>
+                <canvas id="tetris-hold" width="90" height="60" class="mx-auto mt-1"></canvas>
+              </div>
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2.5">
+                <div class="text-[10px] text-[#a1a1aa] font-semibold">다음 (5개)</div>
+                <canvas id="tetris-next" width="90" height="190" class="mx-auto mt-1"></canvas>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2">
+                <div class="text-[10px] text-[#a1a1aa]">시간</div>
+                <div id="tetris-time" class="text-sm font-extrabold text-cyan-400 tabular-nums">0.00s</div>
+              </div>
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2">
+                <div class="text-[10px] text-[#a1a1aa]" id="tetris-lines-label">남은 줄</div>
+                <div id="tetris-lines" class="text-sm font-extrabold text-emerald-400 tabular-nums">40</div>
+              </div>
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2">
+                <div class="text-[10px] text-[#a1a1aa]">PPS</div>
+                <div id="tetris-pps" class="text-sm font-extrabold text-amber-400 tabular-nums">0.00</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-4 text-center">
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2">
+                <div class="text-[10px] text-[#a1a1aa]">점수</div>
+                <div id="tetris-score" class="text-base font-extrabold text-fuchsia-400 tabular-nums">0</div>
+              </div>
+              <div class="bg-[#111113] border border-[#2d2d35] rounded-xl p-2">
+                <div class="text-[10px] text-[#a1a1aa]">최고 점수</div>
+                <div id="tetris-best" class="text-base font-extrabold text-amber-400 tabular-nums">0</div>
+              </div>
+            </div>
+
+            <div id="tetris-level" class="hidden">1</div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="tetrisGame.togglePause()" id="tetris-pause-btn" class="py-2.5 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]">일시정지 (P)</button>
+              <button onclick="tetrisGame.start()" class="py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-bold">리스타트 (R)</button>
+            </div>
+          </div>
+
+          <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-4 text-xs text-[#a1a1aa] space-y-1">
+            <div class="font-bold text-[#f4f4f5] mb-1">Jstris 조작법 (키보드)</div>
+            <p>• ← / → : 이동 · ↓ : 소프트 드롭</p>
+            <p>• ↑ / X : 시계 회전 · Z : 반시계 회전 · A : 180° 회전</p>
+            <p>• Space : 하드 드롭 · C / Shift : 홀드 · R : 빠른 리스타트</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 공통 항복 / AI 기권 결과 모달 -->
+  <div id="result-modal" class="hidden fixed inset-0 bg-[#09090b]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#1c1c21] border border-[#2d2d35] rounded-2xl p-7 max-w-sm w-full shadow-2xl text-center">
+      <div id="result-modal-icon" class="text-4xl mb-2">🏁</div>
+      <h3 id="result-modal-title" class="text-2xl font-extrabold text-[#f4f4f5] mb-2">게임 종료</h3>
+      <p id="result-modal-desc" class="text-sm text-[#a1a1aa] leading-relaxed mb-6"></p>
+      <div class="flex flex-col gap-2">
+        <button id="result-modal-restart" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-all">다시 시작</button>
+        <button onclick="closeResultModal()" class="w-full py-2.5 rounded-xl bg-[#111113] hover:bg-[#2d2d35] border border-[#2d2d35] text-[#f4f4f5] font-bold text-sm transition-all">보드 보기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       공통 결과 모달
+       ========================================================================= */
+    function showResultModal(icon, title, desc, onRestart) {
+      document.getElementById('result-modal-icon').textContent = icon;
+      document.getElementById('result-modal-title').textContent = title;
+      document.getElementById('result-modal-desc').textContent = desc;
+      const btn = document.getElementById('result-modal-restart');
+      btn.onclick = () => {
+        closeResultModal();
+        if (onRestart) onRestart();
+      };
+      document.getElementById('result-modal').classList.remove('hidden');
+    }
+    function closeResultModal() {
+      document.getElementById('result-modal').classList.add('hidden');
+    }
+
+    /* =========================================================================
+       네비게이션
+       ========================================================================= */
+    function switchView(name) {
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById('view-' + name);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.nav === name) {
+          btn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-[#2d2d35] text-[#f4f4f5]';
+        } else {
+          btn.className = 'nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-[#a1a1aa] hover:text-[#f4f4f5]';
+        }
+      });
+
+      if (name === 'apple' && !appleGame.initialized) appleGame.start();
+      if (name === 'omok') omokGame.draw();
+      if (name === 'chess') chessGame.render();
+      if (name === 'mines' && !minesGame.initialized) minesGame.reset();
+      if (name === 'sudoku' && !sudokuGame.initialized) sudokuGame.newGame();
+      if (name === 'tetris') {
+        if (!tetrisGame.initialized) tetrisGame.start();
+        else tetrisGame.draw();
+      }
+    }
+
+    /* =========================================================================
+       1. 사과게임 (17x10 + 놓친 수 분석 & 리뷰)
+       ========================================================================= */
+    const appleGame = {
+      cols: 17,
+      rows: 10,
+      grid: [],
+      score: 0,
+      bestScore: 0,
+      bestScoreKey: 'arcade_apple_best_score',
+      timeLeft: 120,
+      timerId: null,
+      isDragging: false,
+      startX: 0,
+      startY: 0,
+      selectedIndices: [],
+      initialized: false,
+      isGameOver: false,
+
+      // 리뷰 상태
+      missedMoves: [],
+      reviewIndex: 0,
+      reviewAll: false,
+
+      boardEl: document.getElementById('apple-board'),
+      selBoxEl: document.getElementById('apple-selection-box'),
+      badgeEl: document.getElementById('apple-float-badge'),
+      reviewOverlayEl: document.getElementById('apple-review-overlay'),
+      reviewBarEl: document.getElementById('apple-review-bar'),
+      reviewLabelEl: document.getElementById('apple-review-label'),
+      reviewAllBtn: document.getElementById('apple-review-all-btn'),
+      timerEl: document.getElementById('apple-timer'),
+      scoreEl: document.getElementById('apple-score'),
+      bestScoreEl: document.getElementById('apple-best-score'),
+      lobbyBestEl: document.getElementById('lobby-apple-best'),
+      remainEl: document.getElementById('apple-remain'),
+      modalEl: document.getElementById('apple-gameover-modal'),
+      newRecordBadgeEl: document.getElementById('apple-new-record-badge'),
+      finalScoreEl: document.getElementById('apple-final-score'),
+      modalBestScoreEl: document.getElementById('apple-modal-best-score'),
+      missedCountEl: document.getElementById('apple-missed-count'),
+      reviewBtnEl: document.getElementById('apple-btn-review'),
+
+      loadBestScore() {
+        try {
+          const saved = parseInt(localStorage.getItem(this.bestScoreKey), 10);
+          this.bestScore = Number.isFinite(saved) && saved > 0 ? saved : 0;
+        } catch (e) {
+          this.bestScore = 0;
+        }
+        this.updateBestScoreUI();
+      },
+
+      saveBestScore(val) {
+        this.bestScore = val;
+        try {
+          localStorage.setItem(this.bestScoreKey, String(val));
+        } catch (e) {}
+        this.updateBestScoreUI();
+      },
+
+      updateBestScoreUI() {
+        if (this.bestScoreEl) this.bestScoreEl.textContent = this.bestScore;
+        if (this.lobbyBestEl) this.lobbyBestEl.textContent = this.bestScore;
+        if (this.modalBestScoreEl) this.modalBestScoreEl.textContent = this.bestScore;
+      },
+
+      initEvents() {
+        const container = this.boardEl.parentElement;
+
+        const getPoint = (e) => {
+          const rect = container.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+          return { x: clientX - rect.left, y: clientY - rect.top };
+        };
+
+        const onDown = (e) => {
+          if (this.isGameOver) return;
+          if (e.target.closest('#apple-gameover-modal')) return;
+          this.isDragging = true;
+          const pt = getPoint(e);
+          this.startX = pt.x;
+          this.startY = pt.y;
+          this.selBoxEl.style.display = 'block';
+          this.updateSelection(pt.x, pt.y);
+        };
+
+        const onMove = (e) => {
+          if (!this.isDragging || this.isGameOver) return;
+          if (e.cancelable) e.preventDefault();
+          const pt = getPoint(e);
+          this.updateSelection(pt.x, pt.y);
+        };
+
+        const onUp = () => {
+          if (!this.isDragging) return;
+          this.isDragging = false;
+          this.selBoxEl.style.display = 'none';
+          this.confirmSelection();
+        };
+
+        container.addEventListener('mousedown', onDown);
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        container.addEventListener('touchstart', onDown, { passive: true });
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onUp);
+      },
+
+      start() {
+        if (!this.initialized) {
+          this.initEvents();
+          this.initialized = true;
+        }
+        clearInterval(this.timerId);
+        this.score = 0;
+        this.timeLeft = 120;
+        this.isGameOver = false;
+        this.selectedIndices = [];
+        this.missedMoves = [];
+        this.reviewIndex = 0;
+        this.reviewAll = false;
+
+        this.modalEl.classList.add('hidden');
+        this.selBoxEl.style.display = 'none';
+        this.reviewOverlayEl.style.display = 'none';
+        this.reviewBarEl.classList.add('hidden');
+        this.boardEl.classList.remove('review-mode');
+
+        this.grid = [];
+        this.boardEl.innerHTML = '';
+
+        for (let i = 0; i < this.rows * this.cols; i++) {
+          const val = Math.floor(Math.random() * 9) + 1;
+          this.grid.push({ value: val, removed: false });
+
+          const cell = document.createElement('div');
+          cell.className = 'apple-cell';
+          cell.dataset.index = i;
+          cell.innerHTML = `<div class="apple-fruit">${val}</div>`;
+          this.boardEl.appendChild(cell);
+        }
+
+        this.updateStats();
+        this.timerId = setInterval(() => {
+          this.timeLeft--;
+          this.timerEl.textContent = this.timeLeft;
+          if (this.timeLeft <= 0) this.endGame(false);
+        }, 1000);
+      },
+
+      updateSelection(curX, curY) {
+        const left = Math.min(this.startX, curX);
+        const top = Math.min(this.startY, curY);
+        const width = Math.abs(curX - this.startX);
+        const height = Math.abs(curY - this.startY);
+
+        this.selBoxEl.style.left = left + 'px';
+        this.selBoxEl.style.top = top + 'px';
+        this.selBoxEl.style.width = width + 'px';
+        this.selBoxEl.style.height = height + 'px';
+
+        const boxRect = this.selBoxEl.getBoundingClientRect();
+        this.selectedIndices = [];
+        let sum = 0;
+
+        const cells = this.boardEl.children;
+        for (let i = 0; i < cells.length; i++) {
+          const cell = cells[i];
+          if (this.grid[i].removed) {
+            cell.classList.remove('selected');
+            continue;
+          }
+          const r = cell.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          if (cx >= boxRect.left && cx <= boxRect.right && cy >= boxRect.top && cy <= boxRect.bottom) {
+            cell.classList.add('selected');
+            this.selectedIndices.push(i);
+            sum += this.grid[i].value;
+          } else {
+            cell.classList.remove('selected');
+          }
+        }
+
+        this.badgeEl.textContent = sum === 10 ? '10 ✓' : sum;
+        this.badgeEl.className = '';
+        if (sum === 10) this.badgeEl.classList.add('is-ten');
+        else if (sum > 10) this.badgeEl.classList.add('is-over');
+      },
+
+      confirmSelection() {
+        const sum = this.selectedIndices.reduce((acc, idx) => acc + this.grid[idx].value, 0);
+        const cells = this.boardEl.children;
+        if (sum === 10 && this.selectedIndices.length > 0) {
+          this.selectedIndices.forEach(idx => {
+            this.grid[idx].removed = true;
+            cells[idx].classList.remove('selected');
+            cells[idx].classList.add('removed');
+          });
+          this.score += this.selectedIndices.length;
+          this.updateStats();
+        } else {
+          this.selectedIndices.forEach(idx => cells[idx].classList.remove('selected'));
+        }
+        this.selectedIndices = [];
+      },
+
+      updateStats() {
+        this.scoreEl.textContent = this.score;
+        this.timerEl.textContent = this.timeLeft;
+        this.remainEl.textContent = this.grid.filter(a => !a.removed).length;
+      },
+
+      // 남아있는 모든 합이 10인 직사각형 조합 탐색 (중복 제거)
+      findAllMissedMoves() {
+        const results = [];
+        const seen = new Set();
+
+        for (let r1 = 0; r1 < this.rows; r1++) {
+          for (let c1 = 0; c1 < this.cols; c1++) {
+            for (let r2 = r1; r2 < this.rows; r2++) {
+              for (let c2 = c1; c2 < this.cols; c2++) {
+                let sum = 0;
+                const indices = [];
+                for (let r = r1; r <= r2; r++) {
+                  for (let c = c1; c <= c2; c++) {
+                    const idx = r * this.cols + c;
+                    if (!this.grid[idx].removed) {
+                      sum += this.grid[idx].value;
+                      indices.push(idx);
+                    }
+                  }
+                }
+                if (sum === 10 && indices.length >= 2) {
+                  const key = indices.join(',');
+                  if (!seen.has(key)) {
+                    seen.add(key);
+                    results.push({ r1, c1, r2, c2, indices, count: indices.length });
+                  }
+                }
+              }
+            }
+          }
+        }
+        // 사과 개수가 많은 순으로 정렬
+        results.sort((a, b) => b.count - a.count);
+        return results;
+      },
+
+      endGame(manual) {
+        if (this.isGameOver) return;
+        clearInterval(this.timerId);
+        this.isGameOver = true;
+        this.isDragging = false;
+        this.selBoxEl.style.display = 'none';
+
+        // 최고 기록 갱신 확인
+        const isNewRecord = this.score > 0 && this.score > this.bestScore;
+        if (isNewRecord) {
+          this.saveBestScore(this.score);
+          this.newRecordBadgeEl.classList.remove('hidden');
+        } else {
+          this.newRecordBadgeEl.classList.add('hidden');
+        }
+
+        this.missedMoves = this.findAllMissedMoves();
+        document.getElementById('apple-modal-title').textContent = manual ? '게임 종료 및 분석' : '시간 종료!';
+        this.finalScoreEl.textContent = this.score;
+        this.modalBestScoreEl.textContent = this.bestScore;
+        this.missedCountEl.textContent = this.missedMoves.length;
+
+        if (this.missedMoves.length > 0) {
+          this.reviewBtnEl.classList.remove('hidden');
+          this.reviewBtnEl.textContent = `놓친 수 ${this.missedMoves.length}개 확인하기`;
+        } else {
+          this.reviewBtnEl.classList.add('hidden');
+        }
+        this.modalEl.classList.remove('hidden');
+      },
+
+      startReview() {
+        if (this.missedMoves.length === 0) return;
+        this.modalEl.classList.add('hidden');
+        this.reviewBarEl.classList.remove('hidden');
+        this.boardEl.classList.add('review-mode');
+        this.reviewAll = false;
+        this.reviewIndex = 0;
+        this.renderReview();
+      },
+
+      prevReview() {
+        if (this.missedMoves.length === 0) return;
+        this.reviewAll = false;
+        this.reviewIndex = (this.reviewIndex - 1 + this.missedMoves.length) % this.missedMoves.length;
+        this.renderReview();
+      },
+
+      nextReview() {
+        if (this.missedMoves.length === 0) return;
+        this.reviewAll = false;
+        this.reviewIndex = (this.reviewIndex + 1) % this.missedMoves.length;
+        this.renderReview();
+      },
+
+      toggleReviewAll() {
+        this.reviewAll = !this.reviewAll;
+        this.renderReview();
+      },
+
+      renderReview() {
+        const cells = this.boardEl.children;
+        for (let i = 0; i < cells.length; i++) cells[i].classList.remove('review-highlight');
+
+        if (this.reviewAll) {
+          const allSet = new Set();
+          this.missedMoves.forEach(m => m.indices.forEach(idx => allSet.add(idx)));
+          allSet.forEach(idx => cells[idx].classList.add('review-highlight'));
+          this.reviewOverlayEl.style.display = 'none';
+          this.reviewLabelEl.textContent = `전체 보기: 총 ${this.missedMoves.length}개의 놓친 조합`;
+          this.reviewAllBtn.textContent = '하나씩 보기';
+          return;
+        }
+
+        this.reviewAllBtn.textContent = '전체 보기';
+        const m = this.missedMoves[this.reviewIndex];
+        m.indices.forEach(idx => cells[idx].classList.add('review-highlight'));
+        this.reviewLabelEl.textContent = `놓친 수: ${this.reviewIndex + 1} / ${this.missedMoves.length} (사과 ${m.count}개)`;
+
+        // 점선 오버레이 박스 좌표 계산
+        const wrapRect = this.boardEl.parentElement.getBoundingClientRect();
+        let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+        m.indices.forEach(idx => {
+          const r = cells[idx].getBoundingClientRect();
+          minL = Math.min(minL, r.left);
+          minT = Math.min(minT, r.top);
+          maxR = Math.max(maxR, r.right);
+          maxB = Math.max(maxB, r.bottom);
+        });
+        this.reviewOverlayEl.style.display = 'block';
+        this.reviewOverlayEl.style.left = (minL - wrapRect.left - 3) + 'px';
+        this.reviewOverlayEl.style.top = (minT - wrapRect.top - 3) + 'px';
+        this.reviewOverlayEl.style.width = (maxR - minL + 6) + 'px';
+        this.reviewOverlayEl.style.height = (maxB - minT + 6) + 'px';
+      }
+    };
+
+    /* =========================================================================
+       2. 오목 (15x15 + 난이도 밸런스 조정)
+       ========================================================================= */
+    const omokGame = {
+      size: 15,
+      canvas: document.getElementById('omok-canvas'),
+      ctx: document.getElementById('omok-canvas').getContext('2d'),
+      board: [],
+      history: [],
+      turn: 1,
+      mode: 'ai',
+      difficulty: 'medium',
+      winner: 0,
+      winLine: [],
+      aiThinking: false,
+      hoverPos: null,
+
+      init() {
+        this.reset();
+        this.canvas.addEventListener('mousemove', (e) => {
+          if (this.winner || this.aiThinking) { this.hoverPos = null; return; }
+          this.hoverPos = this.getBoardCoord(e);
+          this.draw();
+        });
+        this.canvas.addEventListener('mouseleave', () => { this.hoverPos = null; this.draw(); });
+        this.canvas.addEventListener('click', (e) => {
+          if (this.winner || this.aiThinking) return;
+          if (this.mode === 'ai' && this.turn === 2) return;
+          const pos = this.getBoardCoord(e);
+          if (pos) this.placeStone(pos.r, pos.c);
+        });
+      },
+
+      setMode(m) {
+        this.mode = m;
+        const aiBtn = document.getElementById('omok-mode-ai');
+        const pvpBtn = document.getElementById('omok-mode-pvp');
+        const levelWrap = document.getElementById('omok-ai-level-wrap');
+        if (m === 'ai') {
+          aiBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-amber-500/20 border-amber-500 text-amber-300';
+          pvpBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          levelWrap.style.display = 'block';
+        } else {
+          pvpBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-amber-500/20 border-amber-500 text-amber-300';
+          aiBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          levelWrap.style.display = 'none';
+        }
+        this.reset();
+      },
+
+      setDifficulty(diff) {
+        this.difficulty = diff;
+        document.querySelectorAll('.omok-diff-btn').forEach(btn => {
+          if (btn.dataset.diff === diff) {
+            btn.className = 'omok-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300';
+          } else {
+            btn.className = 'omok-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          }
+        });
+        const desc = document.getElementById('omok-diff-desc');
+        if (diff === 'easy') desc.textContent = '쉬움: 기존 돌 근처에 가볍게 착수하며 방어가 느슨해 초보자도 쉽게 이길 수 있습니다.';
+        else if (diff === 'medium') desc.textContent = '보통: 4목 위협을 방어하고 5목을 완성하지만, 가끔 3목이나 열린 수를 놓쳐 적당한 긴장감으로 즐길 수 있습니다.';
+        else desc.textContent = '어려움: 공격과 수비의 열린/닫힌 패턴을 정밀하게 계산해 최적의 수를 둡니다.';
+      },
+
+      reset() {
+        this.board = Array.from({ length: this.size }, () => Array(this.size).fill(0));
+        this.history = [];
+        this.turn = 1;
+        this.winner = 0;
+        this.winLine = [];
+        this.aiThinking = false;
+        this.updateStatus();
+        this.draw();
+      },
+
+      undo() {
+        if (this.history.length === 0 || this.aiThinking) return;
+        const steps = (this.mode === 'ai' && this.history.length >= 2 && this.winner !== 1) ? 2 : 1;
+        for (let i = 0; i < steps; i++) {
+          const last = this.history.pop();
+          if (last) {
+            this.board[last.r][last.c] = 0;
+            this.turn = last.player;
+          }
+        }
+        this.winner = 0;
+        this.winLine = [];
+        this.updateStatus();
+        this.draw();
+      },
+
+      resign() {
+        if (this.winner || this.aiThinking) return;
+        const loser = this.turn === 1 ? '흑돌' : '백돌';
+        const winnerColor = this.turn === 1 ? 2 : 1;
+        const winnerName = winnerColor === 1 ? '흑돌' : '백돌';
+        this.winner = winnerColor;
+        this.updateStatus();
+        this.draw();
+        showResultModal('🏳', `${loser} 항복!`, `${loser}이(가) 항복했습니다. ${winnerName}의 승리입니다.`, () => this.reset());
+      },
+
+      hasOpenFour(player) {
+        for (let r = 0; r < this.size; r++) {
+          for (let c = 0; c < this.size; c++) {
+            if (this.board[r][c] !== 0) continue;
+            const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+            for (const [dr, dc] of dirs) {
+              let count = 1, openEnds = 0;
+              let nr = r + dr, nc = c + dc;
+              while (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === player) {
+                count++; nr += dr; nc += dc;
+              }
+              if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === 0) openEnds++;
+              nr = r - dr; nc = c - dc;
+              while (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === player) {
+                count++; nr -= dr; nc -= dc;
+              }
+              if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === 0) openEnds++;
+              if (count >= 4 && openEnds === 2) return true;
+            }
+          }
+        }
+        return false;
+      },
+
+      getBoardCoord(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+        const pad = 28;
+        const step = (this.canvas.width - pad * 2) / (this.size - 1);
+        const c = Math.round((x - pad) / step);
+        const r = Math.round((y - pad) / step);
+        if (r >= 0 && r < this.size && c >= 0 && c < this.size) return { r, c };
+        return null;
+      },
+
+      placeStone(r, c) {
+        if (this.board[r][c] !== 0) return;
+        this.board[r][c] = this.turn;
+        this.history.push({ r, c, player: this.turn });
+
+        const line = this.checkWin(r, c, this.turn);
+        if (line) {
+          this.winner = this.turn;
+          this.winLine = line;
+          this.updateStatus();
+          this.draw();
+          return;
+        }
+
+        this.turn = this.turn === 1 ? 2 : 1;
+        this.updateStatus();
+        this.draw();
+
+        if (this.mode === 'ai' && this.turn === 2 && !this.winner) {
+          this.aiThinking = true;
+          this.updateStatus();
+          setTimeout(() => {
+            // AI 항복 판단: 플레이어가 막을 수 없는 열린 4목을 만들었고 AI에게 즉시 5목 승리가 없을 때
+            if (this.history.length >= 10 && this.hasOpenFour(1)) {
+              const canWinNow = this.board.some((row, rr) => row.some((v, cc) => v === 0 && this.evaluatePoint(rr, cc, 2) >= 100000));
+              if (!canWinNow) {
+                this.aiThinking = false;
+                this.winner = 1;
+                document.getElementById('omok-status').textContent = 'AI가 기권했습니다! (흑돌 승리)';
+                document.getElementById('omok-status').className = 'text-sm font-extrabold text-amber-400';
+                showResultModal('🤝', 'AI가 기권했습니다! (승리)', '막을 수 없는 4목 위협이 형성되어 AI가 패배를 인정했습니다.', () => this.reset());
+                return;
+              }
+            }
+            const move = this.getAIMove();
+            this.aiThinking = false;
+            if (move) this.placeStone(move.r, move.c);
+          }, 220);
+        }
+      },
+
+      checkWin(r, c, player) {
+        const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+        for (const [dr, dc] of dirs) {
+          const line = [{ r, c }];
+          for (let s = 1; s < 5; s++) {
+            const nr = r + dr * s, nc = c + dc * s;
+            if (nr < 0 || nr >= this.size || nc < 0 || nc >= this.size || this.board[nr][nc] !== player) break;
+            line.push({ r: nr, c: nc });
+          }
+          for (let s = 1; s < 5; s++) {
+            const nr = r - dr * s, nc = c - dc * s;
+            if (nr < 0 || nr >= this.size || nc < 0 || nc >= this.size || this.board[nr][nc] !== player) break;
+            line.push({ r: nr, c: nc });
+          }
+          if (line.length >= 5) return line;
+        }
+        return null;
+      },
+
+      evaluatePoint(r, c, player) {
+        const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+        let total = 0;
+        for (const [dr, dc] of dirs) {
+          let count = 1, openEnds = 0;
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === player) {
+            count++; nr += dr; nc += dc;
+          }
+          if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === 0) openEnds++;
+
+          nr = r - dr; nc = c - dc;
+          while (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === player) {
+            count++; nr -= dr; nc -= dc;
+          }
+          if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] === 0) openEnds++;
+
+          if (count >= 5) total += 100000;
+          else if (count === 4 && openEnds === 2) total += 15000;
+          else if (count === 4 && openEnds === 1) total += 2500;
+          else if (count === 3 && openEnds === 2) total += 1800;
+          else if (count === 3 && openEnds === 1) total += 300;
+          else if (count === 2 && openEnds === 2) total += 180;
+          else if (count === 2 && openEnds === 1) total += 30;
+          else if (count === 1 && openEnds === 2) total += 10;
+        }
+        return total;
+      },
+
+      // 난이도 격차를 부드럽게 조정한 AI
+      getAIMove() {
+        const candidates = [];
+        for (let r = 0; r < this.size; r++) {
+          for (let c = 0; c < this.size; c++) {
+            if (this.board[r][c] !== 0) continue;
+            let near = false;
+            for (let dr = -2; dr <= 2 && !near; dr++) {
+              for (let dc = -2; dc <= 2 && !near; dc++) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < this.size && nc >= 0 && nc < this.size && this.board[nr][nc] !== 0) near = true;
+              }
+            }
+            if (near || this.history.length === 0) candidates.push({ r, c });
+          }
+        }
+        if (candidates.length === 0) return { r: 7, c: 7 };
+
+        const scored = candidates.map(({ r, c }) => {
+          const attack = this.evaluatePoint(r, c, 2);
+          const defense = this.evaluatePoint(r, c, 1);
+          const center = (14 - (Math.abs(r - 7) + Math.abs(c - 7))) * 2;
+          return { r, c, attack, defense, center };
+        });
+
+        // 1) 쉬움: 거의 랜덤 + 매우 낮은 방어 의식
+        if (this.difficulty === 'easy') {
+          const winNow = scored.find(m => m.attack >= 100000);
+          if (winNow) return winNow;
+          // 40% 확률로만 4목 방어
+          const blockNow = scored.find(m => m.defense >= 100000);
+          if (blockNow && Math.random() < 0.4) return blockNow;
+          return scored[Math.floor(Math.random() * scored.length)];
+        }
+
+        // 2) 보통: 즉각적인 5목/4목 방어는 확실히 하되, 일반 수는 상위 5~7개 후보 중 랜덤 선택
+        if (this.difficulty === 'medium') {
+          const winNow = scored.find(m => m.attack >= 100000);
+          if (winNow) return winNow;
+          const block4 = scored.filter(m => m.defense >= 100000);
+          if (block4.length > 0) return block4[Math.floor(Math.random() * block4.length)];
+
+          scored.forEach(m => {
+            m.score = m.attack * 0.9 + m.defense * 0.85 + m.center + Math.random() * 260;
+          });
+          scored.sort((a, b) => b.score - a.score);
+          const pool = scored.slice(0, Math.min(6, scored.length));
+          return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        // 3) 어려움: 공수 최적 패턴 계산
+        let bestScore = -1, bestMoves = [];
+        for (const m of scored) {
+          let s = m.attack * 1.25 + m.defense * 1.18 + m.center * 1.5;
+          if (m.attack >= 100000) s += 1000000;
+          if (m.defense >= 100000) s += 500000;
+          if (m.attack >= 15000) s += 80000;
+          if (m.defense >= 15000) s += 60000;
+          if (s > bestScore) { bestScore = s; bestMoves = [m]; }
+          else if (s === bestScore) bestMoves.push(m);
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      },
+
+      updateStatus() {
+        const statusEl = document.getElementById('omok-status');
+        const stoneEl = document.getElementById('omok-turn-stone');
+        if (this.winner === 1) {
+          statusEl.textContent = '흑돌 승리! 축하합니다';
+          statusEl.className = 'text-sm font-extrabold text-amber-400';
+          stoneEl.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-zinc-600 to-black border-2 border-amber-400 shadow-lg';
+        } else if (this.winner === 2) {
+          statusEl.textContent = '백돌 승리!';
+          statusEl.className = 'text-sm font-extrabold text-emerald-400';
+          stoneEl.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-white to-gray-300 border-2 border-emerald-400 shadow-lg';
+        } else if (this.aiThinking) {
+          statusEl.textContent = 'AI가 수를 두는 중...';
+          statusEl.className = 'text-sm font-extrabold text-indigo-400';
+        } else if (this.turn === 1) {
+          statusEl.textContent = '흑돌 차례입니다';
+          statusEl.className = 'text-sm font-extrabold text-[#f4f4f5]';
+          stoneEl.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-zinc-600 to-black border-2 border-zinc-400 shadow-lg';
+        } else {
+          statusEl.textContent = '백돌 차례입니다';
+          statusEl.className = 'text-sm font-extrabold text-[#f4f4f5]';
+          stoneEl.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-white to-gray-300 border-2 border-gray-400 shadow-lg';
+        }
+      },
+
+      draw() {
+        const ctx = this.ctx, w = this.canvas.width, h = this.canvas.height;
+        const pad = 28, step = (w - pad * 2) / (this.size - 1);
+
+        // 고대비 다크 우드 보드 배경
+        const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+        bgGrad.addColorStop(0, '#362c20');
+        bgGrad.addColorStop(1, '#241d15');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 선명한 격자선
+        ctx.strokeStyle = 'rgba(235, 198, 145, 0.52)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < this.size; i++) {
+          const p = pad + i * step;
+          ctx.beginPath(); ctx.moveTo(pad, p); ctx.lineTo(w - pad, p); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p, pad); ctx.lineTo(p, h - pad); ctx.stroke();
+        }
+
+        // 화점
+        ctx.fillStyle = 'rgba(245, 210, 158, 0.85)';
+        for (const r of [3, 7, 11]) {
+          for (const c of [3, 7, 11]) {
+            ctx.beginPath();
+            ctx.arc(pad + c * step, pad + r * step, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 호버 가이드
+        if (this.hoverPos && this.board[this.hoverPos.r][this.hoverPos.c] === 0 && !this.winner) {
+          const x = pad + this.hoverPos.c * step, y = pad + this.hoverPos.r * step;
+          ctx.beginPath();
+          ctx.arc(x, y, step * 0.42, 0, Math.PI * 2);
+          ctx.fillStyle = this.turn === 1 ? 'rgba(20,20,24,0.6)' : 'rgba(255,255,255,0.5)';
+          ctx.fill();
+        }
+
+        // 돌 렌더링
+        const lastMove = this.history[this.history.length - 1];
+        for (let r = 0; r < this.size; r++) {
+          for (let c = 0; c < this.size; c++) {
+            const val = this.board[r][c];
+            if (val === 0) continue;
+            const x = pad + c * step, y = pad + r * step, rad = step * 0.44;
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.65)';
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetY = 2;
+
+            const grad = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.3, rad * 0.1, x, y, rad);
+            if (val === 1) {
+              grad.addColorStop(0, '#6b7280');
+              grad.addColorStop(0.45, '#1f2937');
+              grad.addColorStop(1, '#030712');
+            } else {
+              grad.addColorStop(0, '#ffffff');
+              grad.addColorStop(0.7, '#e5e7eb');
+              grad.addColorStop(1, '#9ca3af');
+            }
+            ctx.beginPath();
+            ctx.arc(x, y, rad, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.restore();
+
+            if (lastMove && lastMove.r === r && lastMove.c === c) {
+              ctx.beginPath();
+              ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#ef4444';
+              ctx.fill();
+            }
+          }
+        }
+
+        // 승리 라인 강조
+        if (this.winLine.length >= 5) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3.5;
+          for (const pt of this.winLine) {
+            ctx.beginPath();
+            ctx.arc(pad + pt.c * step, pad + pt.r * step, step * 0.46, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+    };
+
+    /* =========================================================================
+       3. 체스 (8x8 + 3단계 AI + 캐슬링/앙파상/프로모션/항복/AI 기권)
+       ========================================================================= */
+    const chessGame = {
+      pieceIcons: {
+        wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+        bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+      },
+      pieceValues: { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 },
+      board: [],
+      turn: 'w',
+      mode: 'ai',
+      difficulty: 'medium',
+      flipped: false,
+      selected: null,
+      legalMoves: [],
+      lastMove: null,
+      castling: null,
+      enPassant: null,
+      history: [],
+      captured: { w: [], b: [] },
+      gameOver: false,
+      aiThinking: false,
+
+      init() {
+        this.reset();
+      },
+
+      setMode(mode) {
+        this.mode = mode;
+        const aiBtn = document.getElementById('chess-mode-ai');
+        const pvpBtn = document.getElementById('chess-mode-pvp');
+        const levelWrap = document.getElementById('chess-ai-level-wrap');
+        if (mode === 'ai') {
+          aiBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-indigo-500/20 border-indigo-500 text-indigo-300';
+          pvpBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          levelWrap.style.display = 'block';
+        } else {
+          pvpBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-indigo-500/20 border-indigo-500 text-indigo-300';
+          aiBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          levelWrap.style.display = 'none';
+        }
+        this.reset();
+      },
+
+      setDifficulty(diff) {
+        this.difficulty = diff;
+        document.querySelectorAll('.chess-diff-btn').forEach(btn => {
+          if (btn.dataset.diff === diff) {
+            btn.className = 'chess-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300';
+          } else {
+            btn.className = 'chess-diff-btn py-2 rounded-xl text-xs font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          }
+        });
+        const desc = document.getElementById('chess-diff-desc');
+        if (diff === 'easy') desc.textContent = '쉬움: 합법 수 중 거의 무작위로 두며 가끔 기물을 잡습니다.';
+        else if (diff === 'medium') desc.textContent = '보통: 기물 가치와 중앙 장악을 가볍게 평가하며 인간적인 실수를 섞어 적당한 난이도로 둡니다.';
+        else desc.textContent = '어려움: 2수 앞 미니맥스/알파-베타 탐색으로 전술과 수비를 계산합니다.';
+      },
+
+      flipBoard() {
+        this.flipped = !this.flipped;
+        this.render();
+      },
+
+      reset() {
+        this.board = [
+          ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+          ['bP','bP','bP','bP','bP','bP','bP','bP'],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          ['wP','wP','wP','wP','wP','wP','wP','wP'],
+          ['wR','wN','wB','wQ','wK','wB','wN','wR']
+        ];
+        this.turn = 'w';
+        this.selected = null;
+        this.legalMoves = [];
+        this.lastMove = null;
+        this.castling = { wK: true, wQ: true, bK: true, bQ: true };
+        this.enPassant = null;
+        this.history = [];
+        this.captured = { w: [], b: [] };
+        this.gameOver = false;
+        this.aiThinking = false;
+        this.updateStatus();
+        this.render();
+      },
+
+      cloneState() {
+        return {
+          board: this.board.map(r => r.slice()),
+          turn: this.turn,
+          lastMove: this.lastMove ? { ...this.lastMove } : null,
+          castling: { ...this.castling },
+          enPassant: this.enPassant ? { ...this.enPassant } : null,
+          captured: { w: this.captured.w.slice(), b: this.captured.b.slice() }
+        };
+      },
+
+      undo() {
+        if (this.history.length === 0 || this.aiThinking) return;
+        const steps = (this.mode === 'ai' && this.history.length >= 2 && this.turn === 'w') ? 2 : 1;
+        for (let i = 0; i < steps; i++) {
+          const prev = this.history.pop();
+          if (!prev) break;
+          this.board = prev.board;
+          this.turn = prev.turn;
+          this.lastMove = prev.lastMove;
+          this.castling = prev.castling;
+          this.enPassant = prev.enPassant;
+          this.captured = prev.captured;
+        }
+        this.selected = null;
+        this.legalMoves = [];
+        this.gameOver = false;
+        this.updateStatus();
+        this.render();
+      },
+
+      resign() {
+        if (this.gameOver || this.aiThinking) return;
+        this.gameOver = true;
+        const loser = this.turn === 'w' ? '백(White)' : '흑(Black)';
+        const winner = this.turn === 'w' ? '흑(Black)' : '백(White)';
+        document.getElementById('chess-status').textContent = `${loser} 항복 · ${winner} 승리`;
+        showResultModal('🏳', `${loser} 항복!`, `${loser}이(가) 항복했습니다. ${winner}의 승리입니다.`, () => this.reset());
+      },
+
+      findKing(board, color) {
+        const target = color + 'K';
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (board[r][c] === target) return { r, c };
+          }
+        }
+        return null;
+      },
+
+      isSquareAttacked(board, r, c, byColor) {
+        const pDir = byColor === 'w' ? -1 : 1;
+        for (const dc of [-1, 1]) {
+          const pr = r - pDir, pc = c + dc;
+          if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8 && board[pr][pc] === byColor + 'P') return true;
+        }
+        const kn = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (const [dr, dc] of kn) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === byColor + 'N') return true;
+        }
+        const kDirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+        for (const [dr, dc] of kDirs) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === byColor + 'K') return true;
+        }
+        const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (const [dr, dc] of diag) {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = board[nr][nc];
+            if (p) {
+              if (p[0] === byColor && (p[1] === 'B' || p[1] === 'Q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of ortho) {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = board[nr][nc];
+            if (p) {
+              if (p[0] === byColor && (p[1] === 'R' || p[1] === 'Q')) return true;
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+        return false;
+      },
+
+      inCheck(board, color) {
+        const king = this.findKing(board, color);
+        if (!king) return false;
+        return this.isSquareAttacked(board, king.r, king.c, color === 'w' ? 'b' : 'w');
+      },
+
+      generatePseudoMoves(board, color, castling, enPassant) {
+        const moves = [];
+        const enemy = color === 'w' ? 'b' : 'w';
+        const dir = color === 'w' ? -1 : 1;
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (!p || p[0] !== color) continue;
+            const type = p[1];
+
+            if (type === 'P') {
+              const nr = r + dir;
+              if (nr >= 0 && nr < 8 && !board[nr][c]) {
+                moves.push({ fr: r, fc: c, tr: nr, tc: c, promo: nr === 0 || nr === 7 ? 'Q' : null });
+                const startRow = color === 'w' ? 6 : 1;
+                if (r === startRow && !board[r + dir * 2][c]) {
+                  moves.push({ fr: r, fc: c, tr: r + dir * 2, tc: c, doublePawn: true });
+                }
+              }
+              for (const dc of [-1, 1]) {
+                const nc = c + dc;
+                if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) continue;
+                const target = board[nr][nc];
+                if (target && target[0] === enemy) {
+                  moves.push({ fr: r, fc: c, tr: nr, tc: nc, promo: nr === 0 || nr === 7 ? 'Q' : null });
+                } else if (enPassant && enPassant.r === nr && enPassant.c === nc) {
+                  moves.push({ fr: r, fc: c, tr: nr, tc: nc, enPassant: true });
+                }
+              }
+            } else if (type === 'N') {
+              for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && (!board[nr][nc] || board[nr][nc][0] === enemy)) {
+                  moves.push({ fr: r, fc: c, tr: nr, tc: nc });
+                }
+              }
+            } else if (type === 'K') {
+              for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && (!board[nr][nc] || board[nr][nc][0] === enemy)) {
+                  moves.push({ fr: r, fc: c, tr: nr, tc: nc });
+                }
+              }
+              const homeRow = color === 'w' ? 7 : 0;
+              if (r === homeRow && c === 4 && !this.isSquareAttacked(board, homeRow, 4, enemy)) {
+                if (castling[color + 'K'] && !board[homeRow][5] && !board[homeRow][6] &&
+                    board[homeRow][7] === color + 'R' &&
+                    !this.isSquareAttacked(board, homeRow, 5, enemy) &&
+                    !this.isSquareAttacked(board, homeRow, 6, enemy)) {
+                  moves.push({ fr: homeRow, fc: 4, tr: homeRow, tc: 6, castle: 'K' });
+                }
+                if (castling[color + 'Q'] && !board[homeRow][3] && !board[homeRow][2] && !board[homeRow][1] &&
+                    board[homeRow][0] === color + 'R' &&
+                    !this.isSquareAttacked(board, homeRow, 3, enemy) &&
+                    !this.isSquareAttacked(board, homeRow, 2, enemy)) {
+                  moves.push({ fr: homeRow, fc: 4, tr: homeRow, tc: 2, castle: 'Q' });
+                }
+              }
+            } else {
+              const dirs = type === 'B' ? [[-1,-1],[-1,1],[1,-1],[1,1]]
+                : type === 'R' ? [[-1,0],[1,0],[0,-1],[0,1]]
+                : [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
+              for (const [dr, dc] of dirs) {
+                let nr = r + dr, nc = c + dc;
+                while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                  const target = board[nr][nc];
+                  if (!target) {
+                    moves.push({ fr: r, fc: c, tr: nr, tc: nc });
+                  } else {
+                    if (target[0] === enemy) moves.push({ fr: r, fc: c, tr: nr, tc: nc });
+                    break;
+                  }
+                  nr += dr; nc += dc;
+                }
+              }
+            }
+          }
+        }
+        return moves;
+      },
+
+      applyMoveToState(board, castling, move) {
+        const nextBoard = board.map(r => r.slice());
+        const nextCastling = { ...castling };
+        let nextEnPassant = null;
+        const piece = nextBoard[move.fr][move.fc];
+        const color = piece[0];
+
+        nextBoard[move.fr][move.fc] = null;
+        if (move.enPassant) {
+          nextBoard[move.fr][move.tc] = null;
+        }
+        nextBoard[move.tr][move.tc] = move.promo ? (color + move.promo) : piece;
+
+        if (move.castle === 'K') {
+          nextBoard[move.tr][5] = nextBoard[move.tr][7];
+          nextBoard[move.tr][7] = null;
+        } else if (move.castle === 'Q') {
+          nextBoard[move.tr][3] = nextBoard[move.tr][0];
+          nextBoard[move.tr][0] = null;
+        }
+
+        if (move.doublePawn) {
+          nextEnPassant = { r: (move.fr + move.tr) / 2, c: move.fc };
+        }
+
+        if (piece === 'wK') { nextCastling.wK = false; nextCastling.wQ = false; }
+        if (piece === 'bK') { nextCastling.bK = false; nextCastling.bQ = false; }
+        if (move.fr === 7 && move.fc === 7 || move.tr === 7 && move.tc === 7) nextCastling.wK = false;
+        if (move.fr === 7 && move.fc === 0 || move.tr === 7 && move.tc === 0) nextCastling.wQ = false;
+        if (move.fr === 0 && move.fc === 7 || move.tr === 0 && move.tc === 7) nextCastling.bK = false;
+        if (move.fr === 0 && move.fc === 0 || move.tr === 0 && move.tc === 0) nextCastling.bQ = false;
+
+        return { board: nextBoard, castling: nextCastling, enPassant: nextEnPassant };
+      },
+
+      getLegalMoves(color) {
+        const pseudo = this.generatePseudoMoves(this.board, color, this.castling, this.enPassant);
+        return pseudo.filter(m => {
+          const next = this.applyMoveToState(this.board, this.castling, m);
+          return !this.inCheck(next.board, color);
+        });
+      },
+
+      onSquareClick(r, c) {
+        if (this.gameOver || this.aiThinking) return;
+        if (this.mode === 'ai' && this.turn === 'b') return;
+
+        const piece = this.board[r][c];
+        if (this.selected) {
+          const chosen = this.legalMoves.find(m => m.tr === r && m.tc === c);
+          if (chosen) {
+            this.executeMove(chosen);
+            return;
+          }
+        }
+        if (piece && piece[0] === this.turn) {
+          this.selected = { r, c };
+          this.legalMoves = this.getLegalMoves(this.turn).filter(m => m.fr === r && m.fc === c);
+        } else {
+          this.selected = null;
+          this.legalMoves = [];
+        }
+        this.render();
+      },
+
+      executeMove(move) {
+        this.history.push(this.cloneState());
+        const movingPiece = this.board[move.fr][move.fc];
+        let capturedPiece = this.board[move.tr][move.tc];
+        if (move.enPassant) capturedPiece = this.board[move.fr][move.tc];
+        if (capturedPiece) {
+          this.captured[capturedPiece[0]].push(capturedPiece);
+        }
+
+        const next = this.applyMoveToState(this.board, this.castling, move);
+        this.board = next.board;
+        this.castling = next.castling;
+        this.enPassant = next.enPassant;
+        this.lastMove = { fr: move.fr, fc: move.fc, tr: move.tr, tc: move.tc };
+        this.selected = null;
+        this.legalMoves = [];
+        this.turn = this.turn === 'w' ? 'b' : 'w';
+
+        const nextMoves = this.getLegalMoves(this.turn);
+        if (nextMoves.length === 0) {
+          this.gameOver = true;
+          this.updateStatus();
+          this.render();
+          if (this.inCheck(this.board, this.turn)) {
+            const winner = this.turn === 'w' ? '흑(Black)' : '백(White)';
+            showResultModal('👑', '체크메이트!', `${winner}의 승리입니다!`, () => this.reset());
+          } else {
+            showResultModal('🤝', '스테일메이트', '합법 수가 없어 무승부로 종료되었습니다.', () => this.reset());
+          }
+          return;
+        }
+
+        this.updateStatus();
+        this.render();
+
+        if (this.mode === 'ai' && this.turn === 'b' && !this.gameOver) {
+          this.aiThinking = true;
+          this.updateStatus();
+          setTimeout(() => {
+            const diffMaterial = this.materialDiff();
+            if (this.history.length >= 12 && diffMaterial >= 12) {
+              this.aiThinking = false;
+              this.gameOver = true;
+              document.getElementById('chess-status').textContent = 'AI 기권 · 백(White) 승리';
+              document.getElementById('chess-substatus').classList.add('hidden');
+              showResultModal('🤝', 'AI가 기권했습니다! (승리)', '기물 차이가 크게 벌어져 AI가 항복을 선언했습니다.', () => this.reset());
+              return;
+            }
+            const aiMove = this.getAIMove(nextMoves);
+            this.aiThinking = false;
+            if (aiMove) this.executeMove(aiMove);
+          }, 240);
+        }
+      },
+
+      materialDiff() {
+        let w = 0, b = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (!p) continue;
+            const v = this.pieceValues[p[1]] || 0;
+            if (p[0] === 'w') w += v;
+            else b += v;
+          }
+        }
+        return w - b;
+      },
+
+      evaluateBoard(board) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (!p) continue;
+            const base = (this.pieceValues[p[1]] || 0) * 100;
+            const centerBonus = (3.5 - Math.abs(r - 3.5)) * 4 + (3.5 - Math.abs(c - 3.5)) * 4;
+            score += p[0] === 'b' ? (base + centerBonus) : -(base + centerBonus);
+          }
+        }
+        return score;
+      },
+
+      getAIMove(moves) {
+        if (!moves.length) return null;
+        if (this.difficulty === 'easy') {
+          const captures = moves.filter(m => this.board[m.tr][m.tc]);
+          if (captures.length && Math.random() < 0.35) {
+            return captures[Math.floor(Math.random() * captures.length)];
+          }
+          return moves[Math.floor(Math.random() * moves.length)];
+        }
+
+        const scored = moves.map(m => {
+          const next = this.applyMoveToState(this.board, this.castling, m);
+          const s = this.evaluateBoard(next.board);
+          return { move: m, score: s };
+        });
+        scored.sort((a, b) => b.score - a.score);
+
+        if (this.difficulty === 'medium') {
+          if (Math.random() < 0.15 && scored.length > 3) {
+            return scored[Math.floor(Math.random() * scored.length)].move;
+          }
+          const pool = scored.slice(0, Math.min(4, scored.length));
+          return pool[Math.floor(Math.random() * pool.length)].move;
+        }
+
+        const minimax = (board, castling, enPassant, depth, alpha, beta, maximizing) => {
+          const color = maximizing ? 'b' : 'w';
+          const legal = this.generatePseudoMoves(board, color, castling, enPassant)
+            .map(m => ({ m, next: this.applyMoveToState(board, castling, m) }))
+            .filter(({ next }) => !this.inCheck(next.board, color));
+          if (depth === 0 || legal.length === 0) {
+            return this.evaluateBoard(board);
+          }
+          if (maximizing) {
+            let best = -Infinity;
+            for (const { m, next } of legal) {
+              const val = minimax(next.board, next.castling, next.enPassant, depth - 1, alpha, beta, false);
+              if (val > best) best = val;
+              if (best > alpha) alpha = best;
+              if (beta <= alpha) break;
+            }
+            return best;
+          } else {
+            let best = Infinity;
+            for (const { m, next } of legal) {
+              const val = minimax(next.board, next.castling, next.enPassant, depth - 1, alpha, beta, true);
+              if (val < best) best = val;
+              if (best < beta) beta = best;
+              if (beta <= alpha) break;
+            }
+            return best;
+          }
+        };
+
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (const m of moves.slice(0, 36)) {
+          const next = this.applyMoveToState(this.board, this.castling, m);
+          const s = minimax(next.board, next.castling, next.enPassant, 1, -Infinity, Infinity, false);
+          if (s > bestScore) { bestScore = s; bestMoves = [m]; }
+          else if (s === bestScore) bestMoves.push(m);
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)] || scored[0].move;
+      },
+
+      updateStatus() {
+        const statusEl = document.getElementById('chess-status');
+        const subEl = document.getElementById('chess-substatus');
+        if (this.aiThinking) {
+          subEl.classList.remove('hidden');
+        } else {
+          subEl.classList.add('hidden');
+        }
+        if (this.gameOver) return;
+        const checked = this.inCheck(this.board, this.turn);
+        const turnLabel = this.turn === 'w' ? '백(White)' : '흑(Black)';
+        statusEl.textContent = checked ? `${turnLabel} 차례 · 체크!` : `${turnLabel} 차례입니다`;
+        statusEl.className = checked ? 'text-sm font-extrabold text-rose-400' : 'text-sm font-extrabold text-[#f4f4f5]';
+      },
+
+      render() {
+        const boardEl = document.getElementById('chess-board');
+        boardEl.innerHTML = '';
+        const kingInCheck = this.inCheck(this.board, this.turn) ? this.findKing(this.board, this.turn) : null;
+
+        for (let vr = 0; vr < 8; vr++) {
+          for (let vc = 0; vc < 8; vc++) {
+            const r = this.flipped ? 7 - vr : vr;
+            const c = this.flipped ? 7 - vc : vc;
+            const sq = document.createElement('div');
+            const isLight = (r + c) % 2 === 0;
+            sq.className = `chess-square ${isLight ? 'light' : 'dark'}`;
+
+            if (this.lastMove && ((this.lastMove.fr === r && this.lastMove.fc === c) || (this.lastMove.tr === r && this.lastMove.tc === c))) {
+              sq.classList.add('last-move');
+            }
+            if (this.selected && this.selected.r === r && this.selected.c === c) {
+              sq.classList.add('selected');
+            }
+            if (kingInCheck && kingInCheck.r === r && kingInCheck.c === c) {
+              sq.classList.add('in-check');
+            }
+
+            if (vc === 0) {
+              const lbl = document.createElement('span');
+              lbl.className = 'coord-label top-0.5 left-1';
+              lbl.textContent = 8 - r;
+              sq.appendChild(lbl);
+            }
+            if (vr === 7) {
+              const lbl = document.createElement('span');
+              lbl.className = 'coord-label bottom-0.5 right-1';
+              lbl.textContent = 'abcdefgh'[c];
+              sq.appendChild(lbl);
+            }
+
+            const piece = this.board[r][c];
+            if (piece) {
+              const pEl = document.createElement('span');
+              pEl.className = `chess-piece ${piece[0] === 'w' ? 'white' : 'black'}`;
+              pEl.textContent = this.pieceIcons[piece];
+              sq.appendChild(pEl);
+            }
+
+            const legal = this.legalMoves.find(m => m.tr === r && m.tc === c);
+            if (legal) {
+              const marker = document.createElement('span');
+              marker.className = piece ? 'legal-ring' : 'legal-dot';
+              sq.appendChild(marker);
+            }
+
+            sq.addEventListener('click', () => this.onSquareClick(r, c));
+            boardEl.appendChild(sq);
+          }
+        }
+
+        const topCap = document.getElementById('chess-captured-top');
+        const botCap = document.getElementById('chess-captured-bottom');
+        const topColor = this.flipped ? 'w' : 'b';
+        const botColor = this.flipped ? 'b' : 'w';
+        document.getElementById('chess-top-label').textContent = topColor === 'b' ? '흑 (Black)' : '백 (White)';
+        document.getElementById('chess-bottom-label').textContent = botColor === 'b' ? '흑 (Black)' : '백 (White)';
+        topCap.textContent = this.captured[botColor].map(p => this.pieceIcons[p]).join('');
+        botCap.textContent = this.captured[topColor].map(p => this.pieceIcons[p]).join('');
+      }
+    };
+
+    /* =========================================================================
+       4. 지뢰찾기 (초급/중급/고급 + 첫 클릭 안전 + 최단기록 저장)
+       ========================================================================= */
+    const minesGame = {
+      configs: {
+        beginner: { rows: 9, cols: 9, mines: 10 },
+        intermediate: { rows: 16, cols: 16, mines: 40 },
+        expert: { rows: 16, cols: 24, mines: 99 }
+      },
+      diff: 'beginner',
+      grid: [],
+      firstClick: true,
+      flagMode: false,
+      gameOver: false,
+      timer: 0,
+      timerId: null,
+      initialized: false,
+      bestKey: 'arcade_mines_best_sec',
+
+      loadBest() {
+        try {
+          const v = parseInt(localStorage.getItem(this.bestKey), 10);
+          const el = document.getElementById('lobby-mines-best');
+          if (el) el.textContent = Number.isFinite(v) && v > 0 ? `${v}초` : '--';
+        } catch (e) {}
+      },
+
+      setDiff(d) {
+        this.diff = d;
+        document.querySelectorAll('.mines-diff-btn').forEach(btn => {
+          btn.className = btn.dataset.minesDiff === d
+            ? 'mines-diff-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
+            : 'mines-diff-btn px-3 py-1.5 rounded-lg text-xs font-bold text-[#a1a1aa] hover:text-[#f4f4f5]';
+        });
+        this.reset();
+      },
+
+      toggleFlagMode() {
+        this.flagMode = !this.flagMode;
+        const btn = document.getElementById('mines-flag-btn');
+        btn.textContent = this.flagMode ? '🚩 깃발 모드: ON' : '🚩 깃발 모드: OFF';
+        btn.className = this.flagMode
+          ? 'px-3 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400 text-xs font-bold text-amber-300 transition-all'
+          : 'px-3 py-2.5 rounded-xl bg-[#1c1c21] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5] transition-all';
+      },
+
+      reset() {
+        this.initialized = true;
+        clearInterval(this.timerId);
+        this.timer = 0;
+        this.firstClick = true;
+        this.gameOver = false;
+        document.getElementById('mines-timer').textContent = '0';
+        const { rows, cols, mines } = this.configs[this.diff];
+        this.grid = Array.from({ length: rows }, () =>
+          Array.from({ length: cols }, () => ({ mine: false, revealed: false, flagged: false, count: 0 }))
+        );
+        document.getElementById('mines-left').textContent = mines;
+        this.render();
+      },
+
+      plantMines(safeR, safeC) {
+        const { rows, cols, mines } = this.configs[this.diff];
+        let placed = 0;
+        while (placed < mines) {
+          const r = Math.floor(Math.random() * rows);
+          const c = Math.floor(Math.random() * cols);
+          if (this.grid[r][c].mine) continue;
+          if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+          this.grid[r][c].mine = true;
+          placed++;
+        }
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (this.grid[r][c].mine) continue;
+            let cnt = 0;
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && this.grid[nr][nc].mine) cnt++;
+            }
+            this.grid[r][c].count = cnt;
+          }
+        }
+      },
+
+      onCellClick(r, c, forceFlag = false) {
+        if (this.gameOver) return;
+        const cell = this.grid[r][c];
+        if (forceFlag || this.flagMode) {
+          if (cell.revealed) return;
+          cell.flagged = !cell.flagged;
+          this.updateFlagCount();
+          this.render();
+          return;
+        }
+        if (cell.flagged) return;
+        if (cell.revealed) {
+          if (cell.count > 0) this.chord(r, c);
+          return;
+        }
+        if (this.firstClick) {
+          this.firstClick = false;
+          this.plantMines(r, c);
+          this.timerId = setInterval(() => {
+            this.timer++;
+            document.getElementById('mines-timer').textContent = this.timer;
+          }, 1000);
+        }
+        this.reveal(r, c);
+        this.checkWin();
+        this.render();
+      },
+
+      reveal(r, c) {
+        const { rows, cols } = this.configs[this.diff];
+        const cell = this.grid[r][c];
+        if (cell.revealed || cell.flagged) return;
+        cell.revealed = true;
+        if (cell.mine) {
+          cell.exploded = true;
+          this.gameOver = true;
+          clearInterval(this.timerId);
+          for (let rr = 0; rr < rows; rr++) for (let cc = 0; cc < cols; cc++) {
+            if (this.grid[rr][cc].mine) this.grid[rr][cc].revealed = true;
+          }
+          this.render();
+          showResultModal('💥', '지뢰 폭발!', `${this.timer}초 만에 게임이 종료되었습니다.`, () => this.reset());
+          return;
+        }
+        if (cell.count === 0) {
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) this.reveal(nr, nc);
+          }
+        }
+      },
+
+      chord(r, c) {
+        const { rows, cols } = this.configs[this.diff];
+        let flags = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && this.grid[nr][nc].flagged) flags++;
+        }
+        if (flags !== this.grid[r][c].count) return;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !this.grid[nr][nc].revealed && !this.grid[nr][nc].flagged) {
+            this.reveal(nr, nc);
+          }
+        }
+        this.checkWin();
+      },
+
+      updateFlagCount() {
+        const { mines } = this.configs[this.diff];
+        let flagged = 0;
+        this.grid.forEach(row => row.forEach(c => { if (c.flagged) flagged++; }));
+        document.getElementById('mines-left').textContent = mines - flagged;
+      },
+
+      checkWin() {
+        if (this.gameOver) return;
+        const { rows, cols } = this.configs[this.diff];
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          if (!this.grid[r][c].mine && !this.grid[r][c].revealed) return;
+        }
+        this.gameOver = true;
+        clearInterval(this.timerId);
+        try {
+          const prev = parseInt(localStorage.getItem(this.bestKey), 10);
+          if (!Number.isFinite(prev) || prev <= 0 || this.timer < prev) {
+            localStorage.setItem(this.bestKey, String(this.timer));
+            this.loadBest();
+          }
+        } catch (e) {}
+        showResultModal('🏆', '지뢰찾기 클리어!', `${this.timer}초 만에 모든 안전 구역을 찾았습니다!`, () => this.reset());
+      },
+
+      render() {
+        const { rows, cols } = this.configs[this.diff];
+        const el = document.getElementById('mines-board');
+        el.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        el.innerHTML = '';
+        const numColors = ['', '#60a5fa', '#34d399', '#f87171', '#a78bfa', '#fbbf24', '#2dd4bf', '#f472b6', '#e4e4e7'];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = this.grid[r][c];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            if (!cell.revealed) {
+              btn.className = 'mine-cell hidden-cell';
+              btn.textContent = cell.flagged ? '🚩' : '';
+            } else if (cell.mine) {
+              btn.className = `mine-cell revealed-cell ${cell.exploded ? 'exploded' : ''}`;
+              btn.textContent = '💣';
+            } else {
+              btn.className = 'mine-cell revealed-cell';
+              btn.textContent = cell.count > 0 ? cell.count : '';
+              btn.style.color = numColors[cell.count] || '#f4f4f5';
+            }
+            btn.addEventListener('click', () => this.onCellClick(r, c, false));
+            btn.addEventListener('contextmenu', (e) => { e.preventDefault(); this.onCellClick(r, c, true); });
+            el.appendChild(btn);
+          }
+        }
+      }
+    };
+
+    /* =========================================================================
+       5. 스도쿠 (9x9 + 메모/힌트/실수 체크)
+       ========================================================================= */
+    const sudokuGame = {
+      diff: 'easy',
+      board: [],
+      solution: [],
+      given: [],
+      notes: [],
+      selected: null,
+      notesMode: false,
+      mistakes: 0,
+      seconds: 0,
+      timerId: null,
+      initialized: false,
+
+      setDiff(d) {
+        this.diff = d;
+        document.querySelectorAll('.sdk-diff-btn').forEach(btn => {
+          btn.className = btn.dataset.sdkDiff === d
+            ? 'sdk-diff-btn py-2 rounded-xl text-xs font-bold border bg-sky-500/20 border-sky-500 text-sky-300'
+            : 'sdk-diff-btn py-2 rounded-xl text-xs font-bold border bg-[#111113] border-[#2d2d35] text-[#a1a1aa]';
+        });
+        this.newGame();
+      },
+
+      toggleNotes() {
+        this.notesMode = !this.notesMode;
+        const btn = document.getElementById('sudoku-notes-btn');
+        btn.textContent = this.notesMode ? '✏ 메모: ON' : '✏ 메모: OFF';
+        btn.className = this.notesMode
+          ? 'py-2.5 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-300'
+          : 'py-2.5 rounded-xl bg-[#111113] border border-[#2d2d35] text-xs font-bold text-[#f4f4f5]';
+      },
+
+      generateSolved() {
+        const g = Array.from({ length: 9 }, () => Array(9).fill(0));
+        const fill = (pos) => {
+          if (pos === 81) return true;
+          const r = Math.floor(pos / 9), c = pos % 9;
+          const nums = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
+          for (const n of nums) {
+            if (this.isValid(g, r, c, n)) {
+              g[r][c] = n;
+              if (fill(pos + 1)) return true;
+              g[r][c] = 0;
+            }
+          }
+          return false;
+        };
+        fill(0);
+        return g;
+      },
+
+      isValid(g, r, c, n) {
+        for (let i = 0; i < 9; i++) {
+          if (g[r][i] === n || g[i][c] === n) return false;
+        }
+        const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+        for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) {
+          if (g[br + dr][bc + dc] === n) return false;
+        }
+        return true;
+      },
+
+      newGame() {
+        this.initialized = true;
+        clearInterval(this.timerId);
+        this.seconds = 0;
+        this.mistakes = 0;
+        this.selected = { r: 0, c: 0 };
+        document.getElementById('sudoku-mistakes').textContent = '0';
+        document.getElementById('sudoku-timer').textContent = '0:00';
+
+        this.solution = this.generateSolved();
+        this.board = this.solution.map(r => r.slice());
+        const removals = this.diff === 'easy' ? 38 : this.diff === 'medium' ? 48 : 56;
+        const cells = Array.from({ length: 81 }, (_, i) => i).sort(() => Math.random() - 0.5);
+        for (let i = 0; i < removals; i++) {
+          const idx = cells[i];
+          this.board[Math.floor(idx / 9)][idx % 9] = 0;
+        }
+        this.given = this.board.map(r => r.map(v => v !== 0));
+        this.notes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+
+        this.timerId = setInterval(() => {
+          this.seconds++;
+          const m = Math.floor(this.seconds / 60), s = String(this.seconds % 60).padStart(2, '0');
+          document.getElementById('sudoku-timer').textContent = `${m}:${s}`;
+        }, 1000);
+        this.render();
+      },
+
+      inputNum(n) {
+        if (!this.selected) return;
+        const { r, c } = this.selected;
+        if (this.given[r][c]) return;
+        if (this.notesMode) {
+          this.board[r][c] = 0;
+          if (this.notes[r][c].has(n)) this.notes[r][c].delete(n);
+          else this.notes[r][c].add(n);
+          this.render();
+          return;
+        }
+        this.notes[r][c].clear();
+        this.board[r][c] = n;
+        if (n !== this.solution[r][c]) {
+          this.mistakes++;
+          document.getElementById('sudoku-mistakes').textContent = this.mistakes;
+        }
+        this.render();
+        this.checkDone();
+      },
+
+      erase() {
+        if (!this.selected) return;
+        const { r, c } = this.selected;
+        if (this.given[r][c]) return;
+        this.board[r][c] = 0;
+        this.notes[r][c].clear();
+        this.render();
+      },
+
+      hint() {
+        if (!this.selected) return;
+        const { r, c } = this.selected;
+        if (this.board[r][c] === this.solution[r][c]) return;
+        this.given[r][c] = true;
+        this.board[r][c] = this.solution[r][c];
+        this.notes[r][c].clear();
+        this.render();
+        this.checkDone();
+      },
+
+      checkDone() {
+        for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+          if (this.board[r][c] !== this.solution[r][c]) return;
+        }
+        clearInterval(this.timerId);
+        showResultModal('🎉', '스도쿠 완성!', `실수 ${this.mistakes}회로 퍼즐을 완료했습니다!`, () => this.newGame());
+      },
+
+      render() {
+        const el = document.getElementById('sudoku-board');
+        el.innerHTML = '';
+        const selVal = this.selected ? this.board[this.selected.r][this.selected.c] : 0;
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const div = document.createElement('div');
+            const val = this.board[r][c];
+            let cls = 'sudoku-cell';
+            if (c === 2 || c === 5) cls += ' box-r';
+            if (r === 2 || r === 5) cls += ' box-b';
+            if (this.given[r][c]) cls += ' given';
+            else if (val) cls += ' user-val';
+            if (this.selected) {
+              if (this.selected.r === r && this.selected.c === c) cls += ' selected';
+              else if (this.selected.r === r || this.selected.c === c || (Math.floor(this.selected.r/3) === Math.floor(r/3) && Math.floor(this.selected.c/3) === Math.floor(c/3))) cls += ' peer';
+              if (selVal && val === selVal) cls += ' same-num';
+            }
+            if (val && val !== this.solution[r][c]) cls += ' error';
+            div.className = cls;
+
+            if (val) {
+              div.textContent = val;
+            } else if (this.notes[r][c].size > 0) {
+              const notesDiv = document.createElement('div');
+              notesDiv.className = 'sudoku-notes';
+              for (let n = 1; n <= 9; n++) {
+                const sp = document.createElement('span');
+                sp.textContent = this.notes[r][c].has(n) ? n : '';
+                notesDiv.appendChild(sp);
+              }
+              div.appendChild(notesDiv);
+            }
+            div.addEventListener('click', () => { this.selected = { r, c }; this.render(); });
+            el.appendChild(div);
+          }
+        }
+      }
+    };
+
+    /* =========================================================================
+       6. 테트리스 (Jstris 모티브: 7-Bag · SRS · 5-Next · 40L 스프린트 · PPS)
+       ========================================================================= */
+    const tetrisGame = {
+      cols: 10, rows: 20, block: 30,
+      canvas: document.getElementById('tetris-canvas'),
+      ctx: document.getElementById('tetris-canvas').getContext('2d'),
+      holdCtx: document.getElementById('tetris-hold').getContext('2d'),
+      nextCtx: document.getElementById('tetris-next').getContext('2d'),
+      shapes: {
+        I: { color: '#7dd3fc', mat: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+        O: { color: '#fde68a', mat: [[1,1],[1,1]] },
+        T: { color: '#d8b4fe', mat: [[0,1,0],[1,1,1],[0,0,0]] },
+        S: { color: '#86efac', mat: [[0,1,1],[1,1,0],[0,0,0]] },
+        Z: { color: '#fca5a5', mat: [[1,1,0],[0,1,1],[0,0,0]] },
+        J: { color: '#93c5fd', mat: [[1,0,0],[1,1,1],[0,0,0]] },
+        L: { color: '#fdba74', mat: [[0,0,1],[1,1,1],[0,0,0]] }
+      },
+      skins: {
+        pastel: {
+          I: '#7dd3fc', O: '#fde68a', T: '#d8b4fe', S: '#86efac', Z: '#fca5a5', J: '#93c5fd', L: '#fdba74'
+        },
+        classic: {
+          I: '#06b6d4', O: '#eab308', T: '#a855f7', S: '#22c55e', Z: '#ef4444', J: '#3b82f6', L: '#f97316'
+        },
+        '8bit': {
+          I: '#38bdf8', O: '#facc15', T: '#c084fc', S: '#4ade80', Z: '#f87171', J: '#60a5fa', L: '#fb923c'
+        },
+        mono: {
+          I: '#f4f4f5', O: '#e4e4e7', T: '#d4d4d8', S: '#a1a1aa', Z: '#71717a', J: '#52525b', L: '#3f3f46'
+        }
+      },
+      skin: 'pastel',
+      skinKey: 'arcade_tetris_skin',
+      mode: 'sprint',
+      aiDiff: 3,
+      countdown: 0,
+      countdownTimerId: null,
+      aiCanvas: document.getElementById('tetris-ai-canvas'),
+      aiCtx: document.getElementById('tetris-ai-canvas').getContext('2d'),
+      aiBoard: [],
+      aiBag: [],
+      aiTimer: 0,
+      aiPendingGarbage: 0,
+      aiSent: 0,
+      aiCombo: 0,
+      playerPendingGarbage: 0,
+      playerCombo: 0,
+      bag: [],
+      queue: [],
+      board: [], current: null, holdType: null, canHold: true,
+      score: 0, best: 0, lines: 0, level: 1, piecesPlaced: 0,
+      elapsedMs: 0,
+      paused: false, gameOver: false,
+      dropAcc: 0, lastTime: 0, rafId: null, initialized: false,
+      // 부드러운 좌우/하단 이동을 위한 DAS/ARR 설정 (ms)
+      keys: { left: false, right: false, down: false },
+      moveDir: 0,
+      dasTimer: 0,
+      arrTimer: 0,
+      softDropTimer: 0,
+      DAS: 130,
+      ARR: 28,
+      SOFT_DROP_ARR: 32,
+      bestKey: 'arcade_tetris_best_score',
+
+      loadBest() {
+        try {
+          const v = parseInt(localStorage.getItem(this.bestKey), 10);
+          this.best = Number.isFinite(v) && v > 0 ? v : 0;
+        } catch (e) { this.best = 0; }
+        document.getElementById('tetris-best').textContent = this.best;
+        const lobbyEl = document.getElementById('lobby-tetris-best');
+        if (lobbyEl) lobbyEl.textContent = this.best;
+        this.loadSkin();
+      },
+
+      loadSkin() {
+        try {
+          const saved = localStorage.getItem(this.skinKey);
+          if (saved && this.skins[saved]) this.skin = saved;
+        } catch (e) {}
+        this.updateSkinUI();
+      },
+
+      setSkin(skinName) {
+        if (!this.skins[skinName]) return;
+        this.skin = skinName;
+        try {
+          localStorage.setItem(this.skinKey, skinName);
+        } catch (e) {}
+        this.updateSkinUI();
+        this.draw();
+      },
+
+      updateSkinUI() {
+        document.querySelectorAll('.tetris-skin-btn').forEach(btn => {
+          if (btn.dataset.skin === this.skin) {
+            btn.className = 'tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-cyan-500/20 border-cyan-500 text-cyan-300';
+          } else {
+            btn.className = 'tetris-skin-btn py-1.5 rounded-lg text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+          }
+        });
+      },
+
+      getColor(type, overrideSkin = null) {
+        if (type === 'G') return '#52525b';
+        const skinName = overrideSkin || this.skin;
+        const pal = this.skins[skinName] || this.skins.pastel;
+        return pal[type] || '#cbd5e1';
+      },
+
+      drawBlock(ctx, x, y, size, type, overrideSkin = null) {
+        const useSkin = overrideSkin || this.skin;
+        const color = this.getColor(type, useSkin);
+        if (useSkin === '8bit') {
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(x, y, size, size);
+          ctx.fillStyle = color;
+          ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillRect(x + 2, y + 2, size - 4, 3);
+          ctx.fillRect(x + 2, y + 2, 3, size - 4);
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.fillRect(x + 2, y + size - 5, size - 4, 3);
+          ctx.fillRect(x + size - 5, y + 2, 3, size - 4);
+          return;
+        }
+        if (useSkin === 'mono') {
+          ctx.fillStyle = color;
+          ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+          return;
+        }
+        ctx.fillStyle = color;
+        ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+        if (useSkin === 'classic') {
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(x + 2, y + 2, size - 4, 3);
+        }
+      },
+
+      setMode(m) {
+        this.mode = m;
+        const sprintBtn = document.getElementById('tetris-mode-sprint');
+        const endlessBtn = document.getElementById('tetris-mode-endless');
+        const battleBtn = document.getElementById('tetris-mode-battle');
+        const badge = document.getElementById('tetris-mode-badge');
+        const aiWrap = document.getElementById('tetris-ai-wrap');
+        const aiDiffWrap = document.getElementById('tetris-ai-diff-wrap');
+        const onCls = 'py-2 rounded-xl text-[11px] font-bold border transition-all bg-cyan-500/20 border-cyan-500 text-cyan-300';
+        const offCls = 'py-2 rounded-xl text-[11px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+
+        sprintBtn.className = m === 'sprint' ? onCls : offCls;
+        endlessBtn.className = m === 'endless' ? onCls : offCls;
+        battleBtn.className = m === 'battle' ? onCls : offCls;
+
+        if (m === 'sprint') {
+          badge.textContent = '40L 스프린트';
+          aiWrap.classList.add('hidden');
+          aiDiffWrap.classList.add('hidden');
+        } else if (m === 'endless') {
+          badge.textContent = '무한 모드';
+          aiWrap.classList.add('hidden');
+          aiDiffWrap.classList.add('hidden');
+        } else {
+          badge.textContent = 'AI 대전';
+          aiWrap.classList.remove('hidden');
+          aiDiffWrap.classList.remove('hidden');
+        }
+        this.start();
+      },
+
+      setAiDiff(diff) {
+        this.aiDiff = Number(diff);
+        document.querySelectorAll('.tetris-diff-btn').forEach(btn => {
+          btn.className = Number(btn.dataset.tdiff) === this.aiDiff
+            ? 'tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-emerald-500/20 border-emerald-500 text-emerald-300'
+            : 'tetris-diff-btn py-1.5 rounded-lg text-[10px] font-bold border transition-all bg-[#111113] border-[#2d2d35] text-[#a1a1aa] hover:text-[#f4f4f5]';
+        });
+      },
+
+      refillBag() {
+        const types = Object.keys(this.shapes).slice();
+        for (let i = types.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [types[i], types[j]] = [types[j], types[i]];
+        }
+        this.bag.push(...types);
+      },
+
+      popNextType() {
+        while (this.queue.length < 6) {
+          if (this.bag.length === 0) this.refillBag();
+          this.queue.push(this.bag.shift());
+        }
+        const next = this.queue.shift();
+        while (this.queue.length < 5) {
+          if (this.bag.length === 0) this.refillBag();
+          this.queue.push(this.bag.shift());
+        }
+        return next;
+      },
+
+      spawnPiece(type) {
+        const mat = this.shapes[type].mat.map(r => r.slice());
+        return { type, mat, x: Math.floor((this.cols - mat[0].length) / 2), y: type === 'I' ? -1 : 0 };
+      },
+
+      start() {
+        this.initialized = true;
+        cancelAnimationFrame(this.rafId);
+        clearInterval(this.countdownTimerId);
+        this.board = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+        this.bag = [];
+        this.queue = [];
+        this.score = 0; this.lines = 0; this.level = 1; this.piecesPlaced = 0;
+        this.elapsedMs = 0;
+        this.holdType = null; this.canHold = true;
+        this.paused = false; this.gameOver = false;
+        this.dropAcc = 0;
+        this.playerPendingGarbage = 0;
+        this.playerCombo = 0;
+        this.aiBoard = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+        this.aiBag = [];
+        this.aiTimer = 0;
+        this.aiPendingGarbage = 0;
+        this.aiSent = 0;
+        this.aiCombo = 0;
+        document.getElementById('tetris-ai-sent').textContent = '0';
+        this.updateGarbageUI();
+        this.current = this.spawnPiece(this.popNextType());
+        document.getElementById('tetris-pause-btn').textContent = '일시정지 (P)';
+        this.updateHud();
+        this.draw();
+
+        const cdOverlay = document.getElementById('tetris-countdown-overlay');
+        const cdText = document.getElementById('tetris-countdown-text');
+        if (this.mode === 'battle') {
+          this.countdown = 3;
+          cdOverlay.classList.remove('hidden');
+          cdText.textContent = '3';
+          this.countdownTimerId = setInterval(() => {
+            this.countdown--;
+            if (this.countdown > 0) {
+              cdText.textContent = String(this.countdown);
+            } else if (this.countdown === 0) {
+              cdText.textContent = 'GO!';
+            } else {
+              clearInterval(this.countdownTimerId);
+              cdOverlay.classList.add('hidden');
+              this.lastTime = performance.now();
+              this.loop(this.lastTime);
+            }
+          }, 800);
+          return;
+        }
+        cdOverlay.classList.add('hidden');
+        this.lastTime = performance.now();
+        this.loop(this.lastTime);
+      },
+
+      updateGarbageUI() {
+        const pEl = document.getElementById('tetris-player-garbage');
+        const aEl = document.getElementById('tetris-ai-garbage');
+        if (pEl) pEl.textContent = this.playerPendingGarbage > 0 ? `+${this.playerPendingGarbage}줄` : '';
+        if (aEl) aEl.textContent = this.aiPendingGarbage > 0 ? `+${this.aiPendingGarbage}줄` : '';
+      },
+
+      calcAttack(cleared, combo) {
+        let atk = [0, 0, 1, 2, 4][cleared] || 0;
+        if (combo >= 2) atk += Math.min(3, Math.floor(combo / 2));
+        return atk;
+      },
+
+      applyGarbage(board, count) {
+        const hole = Math.floor(Math.random() * this.cols);
+        for (let i = 0; i < count; i++) {
+          board.shift();
+          const row = Array(this.cols).fill('G');
+          row[hole] = null;
+          board.push(row);
+        }
+      },
+
+      aiStep() {
+        if (this.aiBag.length === 0) {
+          const types = Object.keys(this.shapes).slice();
+          for (let i = types.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [types[i], types[j]] = [types[j], types[i]];
+          }
+          this.aiBag.push(...types);
+        }
+        const type = this.aiBag.shift();
+        const baseMat = this.shapes[type].mat;
+        const candidates = [];
+
+        let mat = baseMat.map(r => r.slice());
+        const rots = type === 'O' ? 1 : (type === 'I' || type === 'S' || type === 'Z' ? 2 : 4);
+        for (let rot = 0; rot < rots; rot++) {
+          for (let x = -2; x < this.cols; x++) {
+            const collidesAi = (m, px, py) => {
+              for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) {
+                if (!m[r][c]) continue;
+                const nx = px + c, ny = py + r;
+                if (nx < 0 || nx >= this.cols || ny >= this.rows) return true;
+                if (ny >= 0 && this.aiBoard[ny][nx]) return true;
+              }
+              return false;
+            };
+            if (collidesAi(mat, x, 0)) continue;
+            let y = 0;
+            while (!collidesAi(mat, x, y + 1)) y++;
+
+            const sim = this.aiBoard.map(r => r.slice());
+            let topOut = false;
+            for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat[r].length; c++) {
+              if (!mat[r][c]) continue;
+              if (y + r < 0) { topOut = true; break; }
+              sim[y + r][x + c] = type;
+            }
+            if (topOut) continue;
+
+            let cleared = 0;
+            for (let r = this.rows - 1; r >= 0; r--) {
+              if (sim[r].every(cell => cell !== null)) {
+                sim.splice(r, 1);
+                sim.unshift(Array(this.cols).fill(null));
+                cleared++; r++;
+              }
+            }
+
+            let holes = 0, aggH = 0, bump = 0;
+            const heights = [];
+            for (let c = 0; c < this.cols; c++) {
+              let found = false, h = 0;
+              for (let r = 0; r < this.rows; r++) {
+                if (sim[r][c]) {
+                  if (!found) { found = true; h = this.rows - r; }
+                } else if (found) holes++;
+              }
+              heights.push(h);
+              aggH += h;
+            }
+            for (let c = 0; c < this.cols - 1; c++) bump += Math.abs(heights[c] - heights[c + 1]);
+            const lineBonus = this.aiDiff >= 4
+              ? ([0, 2, 7, 16, 44][cleared] || 0)
+              : ([0, 4, 10, 18, 30][cleared] || 0);
+            const noiseMap = { 1: 18, 2: 9, 3: 3.5, 4: 1.0, 5: 0.2 };
+            const holeWeight = this.aiDiff >= 4 ? 7.5 : 6.0;
+            const score = lineBonus - holes * holeWeight - aggH * 0.45 - bump * 0.25 + (Math.random() * (noiseMap[this.aiDiff] || 3));
+            candidates.push({ sim, cleared, score });
+          }
+          mat = this.rotateMatrix(mat, 1);
+        }
+
+        if (candidates.length === 0) {
+          this.finishGame(true, 'ai_topout');
+          return;
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        const poolSize = this.aiDiff === 1 ? 5 : this.aiDiff === 2 ? 3 : 1;
+        const pick = candidates[Math.floor(Math.random() * Math.min(poolSize, candidates.length))];
+        this.aiBoard = pick.sim;
+
+        if (pick.cleared > 0) {
+          this.aiCombo++;
+          let atk = this.calcAttack(pick.cleared, this.aiCombo);
+          if (this.aiPendingGarbage > 0) {
+            const cancel = Math.min(this.aiPendingGarbage, atk);
+            this.aiPendingGarbage -= cancel;
+            atk -= cancel;
+          }
+          if (atk > 0) {
+            this.playerPendingGarbage += atk;
+            this.aiSent += atk;
+            document.getElementById('tetris-ai-sent').textContent = this.aiSent;
+          }
+        } else {
+          this.aiCombo = 0;
+          if (this.aiPendingGarbage > 0) {
+            const drop = Math.min(this.aiPendingGarbage, 4);
+            this.applyGarbage(this.aiBoard, drop);
+            this.aiPendingGarbage -= drop;
+          }
+        }
+        this.updateGarbageUI();
+      },
+
+      drawAiBoard() {
+        const ctx = this.aiCtx;
+        const sz = 21;
+        ctx.fillStyle = '#0c0c0f';
+        ctx.fillRect(0, 0, this.aiCanvas.width, this.aiCanvas.height);
+        for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+          if (this.aiBoard[r][c]) {
+            this.drawBlock(ctx, c * sz, r * sz, sz, this.aiBoard[r][c], 'classic');
+          }
+        }
+      },
+
+      togglePause() {
+        if (this.gameOver) return;
+        this.paused = !this.paused;
+        document.getElementById('tetris-pause-btn').textContent = this.paused ? '계속하기 (P)' : '일시정지 (P)';
+        if (!this.paused) { this.lastTime = performance.now(); this.loop(this.lastTime); }
+      },
+
+      collides(mat, px, py) {
+        for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat[r].length; c++) {
+          if (!mat[r][c]) continue;
+          const nx = px + c, ny = py + r;
+          if (nx < 0 || nx >= this.cols || ny >= this.rows) return true;
+          if (ny >= 0 && this.board[ny][nx]) return true;
+        }
+        return false;
+      },
+
+      move(dx) {
+        if (this.paused || this.gameOver || this.countdown > 0 || !this.current) return;
+        if (!this.collides(this.current.mat, this.current.x + dx, this.current.y)) {
+          this.current.x += dx;
+          this.draw();
+        }
+      },
+
+      rotateMatrix(m, dir) {
+        const N = m.length;
+        const res = Array.from({ length: N }, () => Array(N).fill(0));
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            if (dir === 1) res[c][N - 1 - r] = m[r][c];
+            else if (dir === -1) res[N - 1 - c][r] = m[r][c];
+            else res[N - 1 - r][N - 1 - c] = m[r][c];
+          }
+        }
+        return res;
+      },
+
+      // dir: 1(시계), -1(반시계), 2(180도)
+      rotate(dir = 1) {
+        if (this.paused || this.gameOver || this.countdown > 0 || !this.current) return;
+        if (this.current.type === 'O') return;
+        const rot = this.rotateMatrix(this.current.mat, dir);
+        const kicks = [[0,0],[-1,0],[1,0],[0,-1],[-1,-1],[1,-1],[-2,0],[2,0],[0,-2]];
+        for (const [kx, ky] of kicks) {
+          if (!this.collides(rot, this.current.x + kx, this.current.y + ky)) {
+            this.current.mat = rot;
+            this.current.x += kx;
+            this.current.y += ky;
+            this.draw();
+            return;
+          }
+        }
+      },
+
+      hold() {
+        if (this.paused || this.gameOver || this.countdown > 0 || !this.canHold || !this.current) return;
+        const curType = this.current.type;
+        if (this.holdType) {
+          this.current = this.spawnPiece(this.holdType);
+          this.holdType = curType;
+        } else {
+          this.holdType = curType;
+          this.current = this.spawnPiece(this.popNextType());
+        }
+        this.canHold = false;
+        this.draw();
+      },
+
+      softDrop() {
+        if (this.paused || this.gameOver || this.countdown > 0 || !this.current) return;
+        if (!this.collides(this.current.mat, this.current.x, this.current.y + 1)) {
+          this.current.y++;
+          this.score += 1;
+          this.updateHud();
+        } else {
+          this.lockPiece();
+        }
+        this.draw();
+      },
+
+      hardDrop() {
+        if (this.paused || this.gameOver || this.countdown > 0 || !this.current) return;
+        while (!this.collides(this.current.mat, this.current.x, this.current.y + 1)) {
+          this.current.y++;
+          this.score += 2;
+        }
+        this.lockPiece();
+        this.draw();
+      },
+
+      lockPiece() {
+        for (let r = 0; r < this.current.mat.length; r++) {
+          for (let c = 0; c < this.current.mat[r].length; c++) {
+            if (!this.current.mat[r][c]) continue;
+            const ny = this.current.y + r;
+            if (ny < 0) { this.finishGame(false); return; }
+            // 스킨 변경 시 이미 쌓인 블록도 즉시 바뀌도록 타입('I','O' 등)을 저장
+            this.board[ny][this.current.x + c] = this.current.type;
+          }
+        }
+        this.piecesPlaced++;
+        let cleared = 0;
+        for (let r = this.rows - 1; r >= 0; r--) {
+          if (this.board[r].every(cell => cell !== null)) {
+            this.board.splice(r, 1);
+            this.board.unshift(Array(this.cols).fill(null));
+            cleared++;
+            r++;
+          }
+        }
+        if (cleared > 0) {
+          const pts = [0, 100, 300, 500, 800][cleared] * this.level;
+          this.score += pts;
+          this.lines += cleared;
+          this.level = Math.floor(this.lines / 10) + 1;
+          if (this.mode === 'battle') {
+            this.playerCombo++;
+            let atk = this.calcAttack(cleared, this.playerCombo);
+            if (this.playerPendingGarbage > 0) {
+              const cancel = Math.min(this.playerPendingGarbage, atk);
+              this.playerPendingGarbage -= cancel;
+              atk -= cancel;
+            }
+            if (atk > 0) this.aiPendingGarbage += atk;
+            this.updateGarbageUI();
+          }
+          if (this.mode === 'sprint' && this.lines >= 40) {
+            this.updateHud();
+            this.finishGame(true);
+            return;
+          }
+        } else if (this.mode === 'battle') {
+          this.playerCombo = 0;
+          if (this.playerPendingGarbage > 0) {
+            const drop = Math.min(this.playerPendingGarbage, 4);
+            this.applyGarbage(this.board, drop);
+            this.playerPendingGarbage -= drop;
+            this.updateGarbageUI();
+          }
+        }
+        this.canHold = true;
+        this.current = this.spawnPiece(this.popNextType());
+        if (this.collides(this.current.mat, this.current.x, this.current.y)) {
+          this.finishGame(false);
+        }
+        this.updateHud();
+      },
+
+      finishGame(isSprintClear = false, reason = '') {
+        this.gameOver = true;
+        cancelAnimationFrame(this.rafId);
+        if (this.score > this.best) {
+          this.best = this.score;
+          try { localStorage.setItem(this.bestKey, String(this.best)); } catch (e) {}
+          this.loadBest();
+        }
+        const secs = (this.elapsedMs / 1000).toFixed(2);
+        const pps = this.elapsedMs > 0 ? (this.piecesPlaced / (this.elapsedMs / 1000)).toFixed(2) : '0.00';
+        if (reason === 'ai_topout') {
+          showResultModal('👑', 'AI 대전 승리!', `AI가 버티지 못했습니다! (${secs}초 · PPS: ${pps})`, () => this.start());
+        } else if (this.mode === 'battle' && !isSprintClear) {
+          showResultModal('🏳', 'AI 대전 패배', `AI의 공격을 막아내지 못했습니다. (${secs}초 · AI 공격: ${this.aiSent}줄)`, () => this.start());
+        } else if (isSprintClear) {
+          showResultModal('⚡', '40라인 클리어!', `기록: ${secs}초 · PPS: ${pps} · 점수: ${this.score}`, () => this.start());
+        } else {
+          showResultModal('🧱', '테트리스 종료!', `점수: ${this.score} · 줄: ${this.lines} · PPS: ${pps}`, () => this.start());
+        }
+      },
+
+      updateHud() {
+        document.getElementById('tetris-score').textContent = this.score;
+        document.getElementById('tetris-level').textContent = this.level;
+        const sec = this.elapsedMs / 1000;
+        document.getElementById('tetris-time').textContent = `${sec.toFixed(2)}s`;
+        const pps = sec > 0 ? (this.piecesPlaced / sec).toFixed(2) : '0.00';
+        document.getElementById('tetris-pps').textContent = pps;
+        if (this.mode === 'sprint') {
+          document.getElementById('tetris-lines-label').textContent = '남은 줄';
+          document.getElementById('tetris-lines').textContent = Math.max(0, 40 - this.lines);
+        } else {
+          document.getElementById('tetris-lines-label').textContent = '지운 줄';
+          document.getElementById('tetris-lines').textContent = this.lines;
+        }
+        if (this.score > this.best) {
+          this.best = this.score;
+          try { localStorage.setItem(this.bestKey, String(this.best)); } catch (e) {}
+          document.getElementById('tetris-best').textContent = this.best;
+          const lobbyEl = document.getElementById('lobby-tetris-best');
+          if (lobbyEl) lobbyEl.textContent = this.best;
+        }
+      },
+
+      loop(now) {
+        if (this.paused || this.gameOver) return;
+        const dt = now - this.lastTime;
+        this.lastTime = now;
+        this.elapsedMs += dt;
+
+        // 좌우 부드러운 연속 이동 (DAS / ARR)
+        if (this.moveDir !== 0 && this.current) {
+          this.dasTimer += dt;
+          if (this.dasTimer >= this.DAS) {
+            this.arrTimer += dt;
+            while (this.arrTimer >= this.ARR) {
+              this.arrTimer -= this.ARR;
+              if (!this.collides(this.current.mat, this.current.x + this.moveDir, this.current.y)) {
+                this.current.x += this.moveDir;
+              } else {
+                break;
+              }
+            }
+          }
+        }
+
+        // 아래 키(소프트 드롭) 부드러운 연속 이동
+        if (this.keys.down && this.current) {
+          this.softDropTimer += dt;
+          while (this.softDropTimer >= this.SOFT_DROP_ARR) {
+            this.softDropTimer -= this.SOFT_DROP_ARR;
+            if (!this.collides(this.current.mat, this.current.x, this.current.y + 1)) {
+              this.current.y++;
+              this.score += 1;
+            } else {
+              break;
+            }
+          }
+        }
+
+        this.dropAcc += dt;
+        const interval = this.mode === 'sprint' ? 850 : Math.max(100, 750 - (this.level - 1) * 65);
+        if (this.dropAcc >= interval) {
+          this.dropAcc = 0;
+          if (!this.collides(this.current.mat, this.current.x, this.current.y + 1)) this.current.y++;
+          else this.lockPiece();
+        }
+        if (this.mode === 'battle') {
+          this.aiTimer += dt;
+          const speedMap = { 1: 1650, 2: 1200, 3: 820, 4: 540, 5: 360 };
+          const aiInterval = speedMap[this.aiDiff] || 820;
+          if (this.aiTimer >= aiInterval) {
+            this.aiTimer = 0;
+            this.aiStep();
+          }
+        }
+        this.updateHud();
+        this.draw();
+        this.rafId = requestAnimationFrame((t) => this.loop(t));
+      },
+
+      drawMini(ctx, type, oyOffset = 0) {
+        if (!type) return;
+        const { mat } = this.shapes[type];
+        const sz = 13;
+        const ox = (ctx.canvas.width - mat[0].length * sz) / 2;
+        const oy = oyOffset + (34 - mat.length * sz) / 2;
+        for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat[r].length; c++) {
+          if (mat[r][c]) {
+            this.drawBlock(ctx, ox + c * sz, oy + r * sz, sz, type);
+          }
+        }
+      },
+
+      draw() {
+        const ctx = this.ctx;
+        ctx.fillStyle = '#0c0c0f';
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        for (let x = 0; x <= this.cols; x++) { ctx.beginPath(); ctx.moveTo(x * this.block, 0); ctx.lineTo(x * this.block, this.canvas.height); ctx.stroke(); }
+        for (let y = 0; y <= this.rows; y++) { ctx.beginPath(); ctx.moveTo(0, y * this.block); ctx.lineTo(this.canvas.width, y * this.block); ctx.stroke(); }
+
+        for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+          if (this.board[r][c]) {
+            this.drawBlock(ctx, c * this.block, r * this.block, this.block, this.board[r][c]);
+          }
+        }
+
+        if (this.current) {
+          let gy = this.current.y;
+          while (!this.collides(this.current.mat, this.current.x, gy + 1)) gy++;
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          for (let r = 0; r < this.current.mat.length; r++) for (let c = 0; c < this.current.mat[r].length; c++) {
+            if (this.current.mat[r][c]) ctx.fillRect((this.current.x + c) * this.block + 1, (gy + r) * this.block + 1, this.block - 2, this.block - 2);
+          }
+          for (let r = 0; r < this.current.mat.length; r++) for (let c = 0; c < this.current.mat[r].length; c++) {
+            if (this.current.mat[r][c] && this.current.y + r >= 0) {
+              this.drawBlock(ctx, (this.current.x + c) * this.block, (this.current.y + r) * this.block, this.block, this.current.type);
+            }
+          }
+        }
+
+        this.holdCtx.clearRect(0, 0, this.holdCtx.canvas.width, this.holdCtx.canvas.height);
+        this.drawMini(this.holdCtx, this.holdType, 12);
+
+        this.nextCtx.clearRect(0, 0, this.nextCtx.canvas.width, this.nextCtx.canvas.height);
+        this.queue.slice(0, 5).forEach((t, idx) => this.drawMini(this.nextCtx, t, idx * 36 + 6));
+        if (this.mode === 'battle') this.drawAiBoard();
+      }
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (!document.getElementById('view-tetris').classList.contains('active')) return;
+      if (['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space'].includes(e.code)) e.preventDefault();
+      if (e.repeat && ['ArrowLeft','ArrowRight','ArrowDown'].includes(e.code)) return;
+
+      if (e.code === 'ArrowLeft') {
+        tetrisGame.keys.left = true;
+        tetrisGame.moveDir = -1;
+        tetrisGame.dasTimer = 0;
+        tetrisGame.arrTimer = 0;
+        tetrisGame.move(-1);
+      } else if (e.code === 'ArrowRight') {
+        tetrisGame.keys.right = true;
+        tetrisGame.moveDir = 1;
+        tetrisGame.dasTimer = 0;
+        tetrisGame.arrTimer = 0;
+        tetrisGame.move(1);
+      } else if (e.code === 'ArrowDown') {
+        tetrisGame.keys.down = true;
+        tetrisGame.softDropTimer = 0;
+        tetrisGame.softDrop();
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyX') tetrisGame.rotate(1);
+      else if (e.code === 'KeyZ') tetrisGame.rotate(-1);
+      else if (e.code === 'KeyA') tetrisGame.rotate(2);
+      else if (e.code === 'Space') tetrisGame.hardDrop();
+      else if (e.code === 'KeyC' || e.code === 'ShiftLeft') tetrisGame.hold();
+      else if (e.code === 'KeyR') tetrisGame.start();
+      else if (e.code === 'KeyP') tetrisGame.togglePause();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft') {
+        tetrisGame.keys.left = false;
+        tetrisGame.moveDir = tetrisGame.keys.right ? 1 : 0;
+        tetrisGame.dasTimer = 0;
+        tetrisGame.arrTimer = 0;
+      } else if (e.code === 'ArrowRight') {
+        tetrisGame.keys.right = false;
+        tetrisGame.moveDir = tetrisGame.keys.left ? -1 : 0;
+        tetrisGame.dasTimer = 0;
+        tetrisGame.arrTimer = 0;
+      } else if (e.code === 'ArrowDown') {
+        tetrisGame.keys.down = false;
+        tetrisGame.softDropTimer = 0;
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      appleGame.loadBestScore();
+      minesGame.loadBest();
+      tetrisGame.loadBest();
+      omokGame.init();
+      chessGame.init();
+    });
+  </script>
+</body>
+</html>
